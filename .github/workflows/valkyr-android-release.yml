@@ -72,7 +72,11 @@ jobs:
 
       - name: Run Valkyr Duo unit tests
         working-directory: android
-        run: ./gradlew :app:testDebugUnitTest --tests "com.opencloudgaming.opennow.ValkyrDuoTest"
+        run: ./gradlew :app:testDebugUnitTest --tests "com.opencloudgaming.opennow.ValkyrDuoTest" --tests "com.opencloudgaming.opennow.StreamEngineSettingTest"
+
+      - name: Run Rust engine tests
+        working-directory: android/engine
+        run: cargo test --locked
 
       - name: Build signed Release APK
         working-directory: android
@@ -93,6 +97,9 @@ jobs:
           BADGING=$("$BUILD_TOOLS/aapt2" dump badging "$APK" | head -n 1)
           echo "$BADGING"
           "$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | head -n 4
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            unzip -l "$APK" "lib/$abi/libopennow_engine.so" > /dev/null || { echo "::error::APK is missing lib/$abi/libopennow_engine.so"; exit 1; }
+          done
           VERSION_NAME=$(echo "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
           VERSION_CODE=$(echo "$BADGING" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
           SHORT_VER="${VERSION_NAME%%-*}"

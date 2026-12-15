@@ -1892,6 +1892,25 @@ private fun SettingsContent(
                 ) { enabled ->
                     viewModel.updateSettings(settings.copy(androidTouch = settings.androidTouch.copy(experimentalSlideDirectClick = enabled)))
                 }
+                ChoiceMenuRow(
+                    label = "Motor de streaming",
+                    options = listOf(
+                        ChoiceMenuOption(StreamEngine.Classic.wire, "Clásico"),
+                        ChoiceMenuOption(StreamEngine.Rust.wire, "Rust (beta)", enabled = RustEngine.available),
+                    ),
+                    selectedLabel = if (settings.stream.engine == StreamEngine.Rust) "Rust (beta)" else "Clásico",
+                    description = when {
+                        !RustEngine.available -> "Rust (beta): no disponible en este dispositivo."
+                        settings.stream.engine == StreamEngine.Rust ->
+                            "En esta versión solo prepara el motor nuevo; el juego sigue usando el motor clásico."
+                        else -> "Rust (beta) es el motor compartido con la app de escritorio. Permitirá Valkyr Duo sin recodificar."
+                    },
+                ) { choice ->
+                    val engine = StreamEngine.fromWire(choice)
+                    if (engine == StreamEngine.Classic || RustEngine.available) {
+                        viewModel.updateStreamSettings { s -> s.copy(streamEngine = engine.wire) }
+                    }
+                }
                 SettingSwitch(
                     label = "NVST Transport",
                     checked = settings.stream.experimentalNvst,

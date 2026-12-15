@@ -61,8 +61,8 @@ android {
         // target changes are audited; LAN access is permission-gated at its feature boundary.
         //noinspection EditedTargetSdkVersion
         targetSdk = 37
-        versionCode = 237
-        versionName = "2.8.6-valkyr-play"
+        versionCode = 238
+        versionName = "2.9.0-valkyr-play"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "APK_UPDATES_SUPPORTED", "true")
@@ -235,6 +235,23 @@ val buildNvst = tasks.register<Exec>("buildNvst") {
 }
 android.sourceSets.getByName("main").jniLibs.directories.add(nvstJniOutput.get().asFile.absolutePath)
 tasks.named("preBuild").configure { dependsOn(buildNvst) }
+
+// Valkyr Play Rust engine (beta): shared desktop crates behind JNI. See android/engine.
+val engineJniOutput = layout.buildDirectory.dir("generated/engineJniLibs")
+val buildEngine = tasks.register<Exec>("buildEngine") {
+    inputs.files(fileTree(rootProject.file("engine")) { exclude("target/**") })
+    inputs.file(rootProject.file("scripts/build_engine.py"))
+    outputs.dir(engineJniOutput)
+    val ndkDirectory = androidComponents.sdkComponents.ndkDirectory
+    commandLine(
+        if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3",
+        rootProject.file("scripts/build_engine.py").absolutePath,
+        ndkDirectory.get().asFile.absolutePath,
+        engineJniOutput.get().asFile.absolutePath,
+    )
+}
+android.sourceSets.getByName("main").jniLibs.directories.add(engineJniOutput.get().asFile.absolutePath)
+tasks.named("preBuild").configure { dependsOn(buildEngine) }
 
 kotlin {
     jvmToolchain(17)

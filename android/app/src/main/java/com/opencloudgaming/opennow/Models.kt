@@ -232,6 +232,8 @@ data class StreamSettings(
     val sessionProxyUrl: String = "",
     val enableL4S: Boolean = false,
     val experimentalNvst: Boolean = false,
+    /** "classic" (org.webrtc) or "rust" (beta engine shared with desktop). See [StreamEngine]. */
+    val streamEngine: String = StreamEngine.Classic.wire,
     /** Opt in to the browser CloudMatch identity for the next NVIDIA session. */
     val browserClientMode: Boolean = false,
     val experimentalDynamicNetworkAdjustment: Boolean = false,
@@ -267,6 +269,7 @@ internal fun StreamSettings.withUserStreamOptionsFrom(source: StreamSettings): S
         vsyncMode = source.vsyncMode,
         microphoneDeviceId = source.microphoneDeviceId,
         experimentalNvst = source.experimentalNvst,
+        streamEngine = source.streamEngine,
         browserClientMode = source.browserClientMode,
         experimentalDynamicNetworkAdjustment = source.experimentalDynamicNetworkAdjustment,
         experimentalDynamicMinimumBitrateMbps = source.experimentalDynamicMinimumBitrateMbps,
