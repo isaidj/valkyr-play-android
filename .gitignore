@@ -63,5 +63,7 @@ result
 /android/app/release
 *.jks
 *.keystore
+keystore.properties
+local.properties
 
 __pycache__/

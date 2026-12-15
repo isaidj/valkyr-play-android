@@ -2,6 +2,8 @@ import com.android.build.api.instrumentation.FramesComputationMode
 import com.android.build.api.instrumentation.InstrumentationScope
 import com.opencloudgaming.buildlogic.WebRtcAudioGuardFactory
 import com.opencloudgaming.buildlogic.WebRtcTextureDeliveryFactory
+import java.io.File
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -74,12 +76,24 @@ android {
 
     }
 
+    val keystorePropsFile = rootProject.file("keystore.properties")
+    val keystoreProps = Properties().apply {
+        if (keystorePropsFile.isFile) {
+            keystorePropsFile.inputStream().use(::load)
+        }
+    }
+    fun signingValue(envKey: String, propKey: String, fallback: String): String =
+        System.getenv(envKey)?.takeIf { it.isNotBlank() }
+            ?: keystoreProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
+            ?: fallback
+
     signingConfigs {
         create("customRelease") {
-            storeFile = rootProject.file("custom-release.jks")
-            storePassword = "opennowcustom"
-            keyAlias = "opennowcustom"
-            keyPassword = "opennowcustom"
+            val path = signingValue("ANDROID_KEYSTORE_PATH", "storeFile", "custom-release.jks")
+            storeFile = if (File(path).isAbsolute) File(path) else rootProject.file(path)
+            storePassword = signingValue("ANDROID_KEYSTORE_PASSWORD", "storePassword", "opennowcustom")
+            keyAlias = signingValue("ANDROID_KEY_ALIAS", "keyAlias", "opennowcustom")
+            keyPassword = signingValue("ANDROID_KEY_PASSWORD", "keyPassword", "opennowcustom")
         }
     }
 
