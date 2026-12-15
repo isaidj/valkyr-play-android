@@ -18,6 +18,10 @@ jobs:
     name: Build Signed Valkyr Play APK
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      # The runner ships CMake 4.x, which rejects older vendored projects (e.g. opus in audiopus_sys)
+      # that declare cmake_minimum_required below 3.5.
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
 
     steps:
       - name: Checkout
