@@ -420,6 +420,7 @@ internal fun StreamScreen(
             context = context.applicationContext,
             arbiter = ValkyrDuoArbiter(),
             onRoutedInput = { routed -> client.injectDuoInput(routed) },
+            useRustHost = { duoHostUsesRust(client.usingNvst, RustEngine.available) },
         )
     }
     var duoDialogOpen by remember(session?.sessionId) { mutableStateOf(false) }

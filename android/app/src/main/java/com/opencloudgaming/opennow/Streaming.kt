@@ -349,6 +349,8 @@ class NativeStreamClient(
     private val remoteIceCandidates = RemoteIceCandidateBuffer()
     private var signaling: GfnSignalingClient? = null
     @Volatile private var nvstTransport: NvstTransport? = null
+    /** True while the game streams over NVST (Rust engine). */
+    internal val usingNvst: Boolean get() = nvstTransport != null
     private var lastNvstError: String? = null
     @Volatile private var reliableInput: DataChannel? = null
     @Volatile
@@ -4581,7 +4583,21 @@ class NativeStreamClient(
         }
         val bitmap = currentGamepadBitmap(controllerId)
         val arbiter = valkyrDuoArbiter
-        val routed = if (arbiter != null && arbiter.active) {
+        val routed = if (RustDuoHostLink.active) {
+            RustDuoHostLink.filterHostGamepad(
+                controllerId = controllerId,
+                bitmap = bitmap,
+                snapshot = DuoGamepadSnapshot(
+                    buttons = buttons,
+                    leftTrigger = leftTrigger,
+                    rightTrigger = rightTrigger,
+                    leftStickX = leftStickX,
+                    leftStickY = leftStickY,
+                    rightStickX = rightStickX,
+                    rightStickY = rightStickY,
+                ),
+            ) ?: return true
+        } else if (arbiter != null && arbiter.active) {
             arbiter.filterHostGamepad(
                 controllerId = controllerId,
                 bitmap = bitmap,

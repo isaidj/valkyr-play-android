@@ -721,7 +721,10 @@ internal class ValkyrDuoHostClient(
     context: Context,
     val arbiter: ValkyrDuoArbiter,
     private val onRoutedInput: (DuoRoutedInput) -> Unit,
+    /** True when the game runs on the Rust engine over NVST: host Duo there, without re-encoding. */
+    private val useRustHost: () -> Boolean = { false },
 ) : VideoSink {
+    @Volatile private var rustActive = false
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val httpClient = OkHttpClient.Builder()
@@ -774,6 +777,10 @@ internal class ValkyrDuoHostClient(
             _state.update {
                 it.copy(errorMessage = "Configura la URL del servidor Valkyr Duo Relay (Cloudflare Workers).")
             }
+            return
+        }
+        if (useRustHost()) {
+            startRust(cleanRelay, hostName, gameTitle, mode, videoMode, hostChar, guestChar, allowGuestKbMouse, hostAvatar)
             return
         }
         val roomCode = ValkyrDuoProtocol.generateRoomCode()
@@ -834,6 +841,16 @@ internal class ValkyrDuoHostClient(
     }
 
     private fun handleStopInternal(error: String) {
+        if (rustActive) {
+            rustActive = false
+            RustDuoHostLink.active = false
+            watchdogJob?.cancel()
+            runCatching { RustDuoBridge.stop() }
+            _state.update {
+                it.copy(active = false, connecting = false, guestConnected = false, pendingRequestMessage = "", rttMs = -1, errorMessage = error)
+            }
+            return
+        }
         watchdogJob?.cancel()
         watchdogJob = null
         bannerJob?.cancel()
@@ -898,15 +915,24 @@ internal class ValkyrDuoHostClient(
     }
 
     fun setMode(mode: DuoMode) {
+        if (rustActive) {
+            rustCommand(RustDuoCommands.simple("set-mode") { put("mode", mode.wire) })
+            _state.update { it.copy(duo = it.duo.copy(mode = mode)) }
+            return
+        }
         arbiter.setMode(mode).forEach(onRoutedInput)
         _state.update { it.copy(duo = it.duo.copy(mode = mode)) }
         broadcastState()
     }
 
     fun setTurn(turn: DuoTurn) {
-        arbiter.setTurn(turn).forEach(onRoutedInput)
+        if (rustActive) {
+            rustCommand(RustDuoCommands.simple("set-turn") { put("turn", turn.wire) })
+        } else {
+            arbiter.setTurn(turn).forEach(onRoutedInput)
+        }
         _state.update { it.copy(duo = it.duo.copy(turn = turn)) }
-        broadcastState()
+        if (!rustActive) broadcastState()
         val d = _state.value.duo
         if (turn == DuoTurn.Guest) {
             showBanner("🔄 Mando cedido a ${d.guestChar.ifBlank { d.guestName }}", "#38BDF8")
@@ -921,13 +947,21 @@ internal class ValkyrDuoHostClient(
     }
 
     fun setCharacters(hostChar: String, guestChar: String) {
+        if (rustActive) {
+            rustCommand(RustDuoCommands.simple("set-characters") { put("hostChar", hostChar); put("guestChar", guestChar) })
+        }
         _state.update {
             it.copy(duo = it.duo.copy(hostChar = hostChar.trim().take(24), guestChar = guestChar.trim().take(24)))
         }
-        broadcastState()
+        if (!rustActive) broadcastState()
     }
 
     fun setVideoMode(videoMode: DuoVideoMode) {
+        if (rustActive) {
+            rustCommand(RustDuoCommands.simple("set-video-mode") { put("videoMode", videoMode.wire) })
+            _state.update { it.copy(duo = it.duo.copy(videoMode = videoMode)) }
+            return
+        }
         _state.update { it.copy(duo = it.duo.copy(videoMode = videoMode)) }
         if (videoMode == DuoVideoMode.ControllerOnly) {
             cleanupPeer()
@@ -938,6 +972,11 @@ internal class ValkyrDuoHostClient(
     }
 
     fun setAllowGuestKbMouse(allow: Boolean) {
+        if (rustActive) {
+            rustCommand(RustDuoCommands.simple("set-allow-kb-mouse") { put("allow", allow) })
+            _state.update { it.copy(duo = it.duo.copy(allowGuestKbMouse = allow)) }
+            return
+        }
         arbiter.setAllowGuestKbMouse(allow).forEach(onRoutedInput)
         _state.update { it.copy(duo = it.duo.copy(allowGuestKbMouse = allow)) }
         broadcastState()
@@ -946,6 +985,11 @@ internal class ValkyrDuoHostClient(
     fun respondControlRequest(accepted: Boolean) {
         requestJob?.cancel()
         _state.update { it.copy(pendingRequestMessage = "") }
+        if (rustActive) {
+            rustCommand(RustDuoCommands.simple("respond-request") { put("accepted", accepted) })
+            if (accepted) _state.update { it.copy(duo = it.duo.copy(turn = DuoTurn.Guest)) }
+            return
+        }
         sendControl(ValkyrDuoProtocol.encodeRequestResponse(accepted))
         if (accepted) setTurn(DuoTurn.Guest)
     }
@@ -963,7 +1007,80 @@ internal class ValkyrDuoHostClient(
             createdAtMs = SystemClock.elapsedRealtime(),
         )
         _state.update { it.copy(laserPings = (it.laserPings + ping).takeLast(8)) }
+        if (rustActive) {
+            rustCommand(RustDuoCommands.simple("laser-ping") {
+                put("x", x.toDouble()); put("y", y.toDouble()); put("color", "#FF3B5C"); put("label", label)
+            })
+            return
+        }
         sendControl(ValkyrDuoProtocol.encodeLaserPing(x, y, "host", "#FF3B5C", label))
+    }
+
+    private fun startRust(
+        relayUrl: String, hostName: String, gameTitle: String, mode: DuoMode, videoMode: DuoVideoMode,
+        hostChar: String, guestChar: String, allowGuestKbMouse: Boolean, hostAvatar: String,
+    ) {
+        val effectiveHost = hostName.trim().take(24).ifBlank { "Anfitrión" }
+        val cleanAvatar = ValkyrDuoProtocol.sanitizeAvatarId(hostAvatar)
+        _state.value = ValkyrDuoHostUiState(
+            active = true,
+            connecting = true,
+            hostAvatar = cleanAvatar,
+            duo = DuoStateSnapshot(
+                mode = mode, turn = DuoTurn.Host, hostName = effectiveHost, hostChar = hostChar.trim().take(24),
+                guestChar = guestChar.trim().take(24), gameTitle = gameTitle.trim().take(48), videoMode = videoMode,
+                allowGuestKbMouse = allowGuestKbMouse,
+            ),
+        )
+        val started = runCatching { RustDuoBridge.start(this) }.getOrDefault(false)
+        if (!started) {
+            _state.update { it.copy(active = false, connecting = false, errorMessage = "No se pudo iniciar Valkyr Duo en el motor Rust.") }
+            return
+        }
+        rustActive = true
+        RustDuoHostLink.active = true
+        val reply = rustCommand(
+            RustDuoCommands.start(relayUrl, effectiveHost, cleanAvatar, gameTitle, mode, videoMode, hostChar, guestChar, allowGuestKbMouse),
+        )
+        val data = reply?.get("data") as? JsonObject
+        if (reply?.get("type")?.jsonPrimitive?.contentOrNull != "valkyr-duo-started" || data == null) {
+            val message = reply?.get("message")?.jsonPrimitive?.contentOrNull ?: "Valkyr Duo no pudo crear la sala."
+            handleStopInternal(message)
+            return
+        }
+        _state.update {
+            it.copy(
+                roomCode = data["roomCode"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                inviteUrl = data["inviteUrl"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            )
+        }
+        watchdogJob?.cancel()
+        watchdogJob = scope.launch {
+            while (isActive) {
+                delay(300L)
+                val cutoff = SystemClock.elapsedRealtime() - 2_200L
+                if (_state.value.laserPings.any { it.createdAtMs < cutoff }) {
+                    _state.update { st -> st.copy(laserPings = st.laserPings.filter { it.createdAtMs >= cutoff }) }
+                }
+            }
+        }
+    }
+
+    private fun rustCommand(json: String): JsonObject? =
+        runCatching { ValkyrDuoProtocol.parseJsonObject(RustDuoBridge.command(json)) }.getOrNull()
+
+    /** Called by the Rust engine (any thread) with one `valkyr-duo-event` JSON object. */
+    @androidx.annotation.Keep
+    fun onDuoEvent(json: String) {
+        val event = ValkyrDuoProtocol.parseJsonObject(json) ?: return
+        val before = _state.value
+        _state.update { it.withRustDuoEvent(event, SystemClock.elapsedRealtime()) { nextPingId.getAndIncrement() } }
+        val after = _state.value
+        if (!before.guestConnected && after.guestConnected) {
+            showBanner("${after.guestName.ifBlank { "Invitado" }} se unió a Valkyr Duo", "#8B5CF6")
+        } else if (before.guestConnected && !after.guestConnected) {
+            showBanner("Invitado desconectado · Control asegurado", "#F59E0B")
+        }
     }
 
     private fun handleIncoming(obj: JsonObject) {
