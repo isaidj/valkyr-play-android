@@ -1,8 +1,8 @@
 {
-  "versionCode": 239,
-  "versionName": "2.10.0-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.10.0-valkyr-play/Valkyr-Play-2.10.0-Android.apk",
-  "sha256": "652b63ef9c8cffca7815019276ca3bcea106b7d61dba3d9e8dd736c41802350f",
-  "sizeBytes": 98559127,
-  "notes": "Valkyr Play Android 2.10.0: Motor Rust (beta) juega por NVST"
+  "versionCode": 240,
+  "versionName": "2.11.0-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.11.0-valkyr-play/Valkyr-Play-2.11.0-Android.apk",
+  "sha256": "8f957df0cd4858b71ba548c39f6edaf4e7acd5d9f549a07258f8076a3d3fe732",
+  "sizeBytes": 104522903,
+  "notes": "rust: gate de equivalencia del codificador de input (Kotlin grabado vs Rust)"
 }
