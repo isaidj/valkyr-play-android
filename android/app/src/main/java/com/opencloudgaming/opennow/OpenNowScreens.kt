@@ -810,6 +810,7 @@ private fun OpenNowAppContent(
                                 initialCodeOrLink = state.valkyrDuoInitialInvite,
                                 onSavePreferences = viewModel::updateValkyrDuoPreferences,
                                 onExit = viewModel::closeValkyrDuoGuest,
+                                useRustEngine = state.settings.stream.engine == StreamEngine.Rust,
                             )
                             showSetupFlow -> SetupFlowScreen(state = state, viewModel = viewModel)
                             state.hasCloudAccount -> MainShell(

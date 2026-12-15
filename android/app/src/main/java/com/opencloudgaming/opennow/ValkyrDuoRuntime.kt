@@ -147,7 +147,13 @@ private open class DuoSdpObserver(
  * Requires NO GeForce NOW sign-in. Receives WebRTC video/audio from Mac or Android Host,
  * overlays touch/Bluetooth gamepad input, and supports Relevo / Copiloto / Jugador 2 / ¡Sálvame! / Láser.
  */
-internal class ValkyrDuoGuestClient(context: Context) {
+internal class ValkyrDuoGuestClient(
+    context: Context,
+    /** Rust engine selected: join with the desktop's guest inside the engine. */
+    private val useRust: Boolean = false,
+) {
+    @Volatile private var rustMedia: RustDuoGuestMedia? = null
+    private val rustActive: Boolean get() = rustMedia != null
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val httpClient = OkHttpClient.Builder()
@@ -220,6 +226,10 @@ internal class ValkyrDuoGuestClient(context: Context) {
             return
         }
         val effectiveNick = nickname.trim().take(24).ifBlank { "Invitada" }
+        if (guestUsesRust(useRust, RustEngine.available)) {
+            connectRust(cleanRelay, cleanCode, effectiveNick, avatar, controllerOnly)
+            return
+        }
         val (wsUrl, _) = ValkyrDuoProtocol.buildRelayUrls(cleanRelay, cleanCode)
 
         _state.value = ValkyrDuoGuestUiState(
@@ -269,6 +279,17 @@ internal class ValkyrDuoGuestClient(context: Context) {
     }
 
     fun disconnect() {
+        rustMedia?.let { media ->
+            rustCommand(RustDuoGuestCommands.simple("leave"))
+            runCatching { RustDuoGuestBridge.stop() }
+            media.close()
+            rustMedia = null
+            laserCleanupJob?.cancel()
+            _state.update {
+                it.copy(connected = false, connecting = false, hostConnected = false, hasVideoFrame = false, pendingRequest = false, rttMs = -1)
+            }
+            return
+        }
         sendNeutralGamepadNow()
         pingJob?.cancel()
         pingJob = null
@@ -649,7 +670,7 @@ internal class ValkyrDuoGuestClient(context: Context) {
     }
 
     fun setControllerOnlyLocal(enabled: Boolean) {
-        if (enabled) {
+        if (enabled && !rustActive) {
             cleanupPeer()
         }
         _state.update { it.copy(controllerOnly = enabled) }
@@ -657,6 +678,16 @@ internal class ValkyrDuoGuestClient(context: Context) {
 
     fun sendGamepad(snapshot: DuoGamepadSnapshot) {
         if (!_state.value.canControl) return
+        if (rustActive) {
+            // The Rust guest sends on change, keeps pads alive and sends releases reliably.
+            runCatching {
+                RustDuoGuestBridge.gamepad(
+                    0, 1, snapshot.buttons, snapshot.leftTrigger, snapshot.rightTrigger,
+                    snapshot.leftStickX, snapshot.leftStickY, snapshot.rightStickX, snapshot.rightStickY,
+                )
+            }
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         val changed = snapshot != lastSentPad
         val keepaliveDue = !snapshot.isNeutral && (now - lastPadSentMs) >= 220L
@@ -678,10 +709,19 @@ internal class ValkyrDuoGuestClient(context: Context) {
     fun requestControl() {
         if (_state.value.pendingRequest) return
         _state.update { it.copy(pendingRequest = true) }
+        if (rustActive) {
+            rustCommand(RustDuoGuestCommands.simple("request-control") { put("message", "${_state.value.nickname} pide el mando") })
+            return
+        }
         sendControl(ValkyrDuoProtocol.encodeRequestControl("${_state.value.nickname} pide el mando"))
     }
 
     fun panicHandoff() {
+        if (rustActive) {
+            rustCommand(RustDuoGuestCommands.simple("panic-handoff") { put("reason", "salvame") })
+            showBanner("🆘 ¡Sálvame! Control devuelto a ${_state.value.duo.hostName}", "#FF3B5C")
+            return
+        }
         sendNeutralGamepadNow()
         sendControl(ValkyrDuoProtocol.encodePanicHandoff("salvame"))
         showBanner("🆘 ¡Sálvame! Control devuelto a ${_state.value.duo.hostName}", "#FF3B5C")
@@ -699,7 +739,64 @@ internal class ValkyrDuoGuestClient(context: Context) {
             createdAtMs = SystemClock.elapsedRealtime(),
         )
         _state.update { it.copy(laserPings = (it.laserPings + ping).takeLast(8)) }
+        if (rustActive) {
+            rustCommand(RustDuoGuestCommands.simple("laser-ping") {
+                put("x", x.toDouble()); put("y", y.toDouble()); put("color", "#38BDF8"); put("label", label)
+            })
+            return
+        }
         sendControl(ValkyrDuoProtocol.encodeLaserPing(x, y, "guest", "#38BDF8", label))
+    }
+
+    private fun connectRust(relayUrl: String, roomCode: String, nickname: String, avatar: String, controllerOnly: Boolean) {
+        val cleanAvatar = ValkyrDuoProtocol.sanitizeAvatarId(avatar)
+        _state.value = ValkyrDuoGuestUiState(
+            connecting = true,
+            roomCode = roomCode,
+            relayBaseUrl = relayUrl,
+            nickname = nickname,
+            avatar = cleanAvatar,
+            controllerOnly = controllerOnly,
+            videoStatusMessage = "Motor Rust: conectando con el anfitrión...",
+        )
+        val media = RustDuoGuestMedia(eglBase, { attachedRenderer }, ::onRustEvent)
+        if (!runCatching { RustDuoGuestBridge.start(media) }.getOrDefault(false)) {
+            _state.update { it.copy(connecting = false, errorMessage = "No se pudo iniciar Valkyr Duo en el motor Rust.") }
+            return
+        }
+        rustMedia = media
+        val reply = rustCommand(RustDuoGuestCommands.join(roomCode, relayUrl, nickname, cleanAvatar, controllerOnly))
+        if (reply?.get("type")?.jsonPrimitive?.contentOrNull != "valkyr-duo-guest-joined") {
+            val message = reply?.get("message")?.jsonPrimitive?.contentOrNull ?: "No se pudo unir a la sala."
+            disconnect()
+            _state.update { it.copy(errorMessage = message) }
+            return
+        }
+        laserCleanupJob?.cancel()
+        laserCleanupJob = scope.launch {
+            while (isActive) {
+                delay(300L)
+                val cutoff = SystemClock.elapsedRealtime() - 2_200L
+                if (_state.value.laserPings.any { it.createdAtMs < cutoff }) {
+                    _state.update { st -> st.copy(laserPings = st.laserPings.filter { it.createdAtMs >= cutoff }) }
+                }
+            }
+        }
+    }
+
+    private fun rustCommand(json: String): JsonObject? =
+        runCatching { ValkyrDuoProtocol.parseJsonObject(RustDuoGuestBridge.command(json)) }.getOrNull()
+
+    private fun onRustEvent(json: String) {
+        val event = ValkyrDuoProtocol.parseJsonObject(json) ?: return
+        _state.update { it.withRustGuestEvent(event, SystemClock.elapsedRealtime()) { nextPingId.getAndIncrement() } }
+        if (event["event"]?.jsonPrimitive?.contentOrNull == "banner") {
+            bannerJob?.cancel()
+            bannerJob = scope.launch {
+                delay(2_400L)
+                _state.update { it.copy(bannerMessage = "") }
+            }
+        }
     }
 
     private fun showBanner(message: String, accentHex: String) {

@@ -206,9 +206,11 @@ internal fun ValkyrDuoGuestScreen(
     initialCodeOrLink: String = "",
     onSavePreferences: (relayUrl: String, nickname: String) -> Unit,
     onExit: () -> Unit,
+    /** Rust engine selected in Settings: join with the desktop guest inside the engine. */
+    useRustEngine: Boolean = false,
 ) {
     val context = LocalContext.current
-    val client = remember(context) { ValkyrDuoGuestClient(context) }
+    val client = remember(context, useRustEngine) { ValkyrDuoGuestClient(context, useRustEngine) }
     val state by client.state.collectAsState()
 
     var codeOrLinkInput by remember(initialCodeOrLink) { mutableStateOf(initialCodeOrLink) }

@@ -72,7 +72,7 @@ jobs:
 
       - name: Run Valkyr Duo unit tests
         working-directory: android
-        run: ./gradlew :app:testDebugUnitTest --tests "com.opencloudgaming.opennow.ValkyrDuoTest" --tests "com.opencloudgaming.opennow.StreamEngineSettingTest" --tests "com.opencloudgaming.opennow.NvstTransportTest" --tests "com.opencloudgaming.opennow.FirstInstallDefaultsTest" --tests "com.opencloudgaming.opennow.AppSettingsDefaultsTest" --tests "com.opencloudgaming.opennow.RustDuoHostTest"
+        run: ./gradlew :app:testDebugUnitTest --tests "com.opencloudgaming.opennow.ValkyrDuoTest" --tests "com.opencloudgaming.opennow.StreamEngineSettingTest" --tests "com.opencloudgaming.opennow.NvstTransportTest" --tests "com.opencloudgaming.opennow.FirstInstallDefaultsTest" --tests "com.opencloudgaming.opennow.AppSettingsDefaultsTest" --tests "com.opencloudgaming.opennow.RustDuoHostTest" --tests "com.opencloudgaming.opennow.RustDuoGuestTest"
 
       - name: Run Rust engine tests
         working-directory: android/engine
