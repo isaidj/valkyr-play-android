@@ -54,6 +54,18 @@ jobs:
           fi
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/custom-release.jks
 
+      - name: Verify keystore is the one installed apps are signed with
+        env:
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          # Android only accepts an update signed with the same certificate as the installed app.
+          EXPECTED_CERT_SHA256: "293222affeb6d721e09ecad7e5987d05c0d55259100709b0ead3f2ba079f7c74"
+        run: |
+          cert=$(keytool -exportcert -keystore android/custom-release.jks -storepass "$STORE_PASS" -alias "$KEY_ALIAS" | sha256sum | cut -d' ' -f1)
+          if [ "$cert" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::Keystore certificate $cert does not match the installed app certificate"; exit 1
+          fi
+
       - name: Run Valkyr Duo unit tests
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest --tests "com.opencloudgaming.opennow.ValkyrDuoTest"
@@ -116,3 +128,26 @@ jobs:
             "dist/$OUT_NAME" \
             "dist/${OUT_NAME}.sha256" \
             --clobber
+
+      - name: Publish latest.json for the in-app updater
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          OUT_NAME="${{ steps.apk.outputs.out_name }}"
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${{ steps.apk.outputs.tag }}/${OUT_NAME}"
+          jq -n --argjson code "${{ steps.apk.outputs.version_code }}" --arg name "${{ steps.apk.outputs.version_name }}" \
+            --arg url "$URL" --arg sha "$(cut -d' ' -f1 "dist/${OUT_NAME}.sha256")" --argjson size "$(stat -c %s "dist/$OUT_NAME")" \
+            --arg notes "$(git log -1 --pretty=%s)" \
+            '{versionCode:$code, versionName:$name, apkUrl:$url, sha256:$sha, sizeBytes:$size, notes:$notes}' > /tmp/latest.json
+          cat /tmp/latest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin updates > /dev/null; then
+            git fetch --depth=1 origin updates && git switch -f updates
+          else
+            git switch -f --orphan updates && git rm -rfq . || true
+          fi
+          cp /tmp/latest.json latest.json
+          git add latest.json
+          git commit -m "update: ${{ steps.apk.outputs.version_name }} [skip ci]"
+          git push origin updates
