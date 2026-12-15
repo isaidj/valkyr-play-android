@@ -314,6 +314,8 @@ fn run(
     )
     .map_err(|e| e.to_string())?;
     *state.control.lock().unwrap() = Some(transport.control());
+    // Valkyr Duo: guest input the host arbiter lets through goes into this session.
+    crate::duo_host::set_active_input(Some(std::sync::Arc::new(transport.control())));
     let mut receivers = Receivers {
         bundle: Some(transport),
         video: None,
@@ -382,6 +384,7 @@ fn run(
                 _ => {}
             }
         }
+        crate::duo_frames::poll_duo_keyframe(|| feedback.request_keyframe());
         // The shared transport parses ServerControl rumble itself; hand it to Kotlin in the same
         // record format NvstHaptics.parse already understands (type 0x010b, 10-byte payload).
         let (rumbles, _) = feedback.haptics.take();
@@ -398,6 +401,8 @@ fn run(
             Ok(frame) => {
                 let accepted = deliver_frame(env, callback, &frame)?;
                 let delivered_at = Instant::now();
+                // Valkyr Duo: the same compressed frame goes to the guest, never re-encoded.
+                crate::duo_frames::publish(&frame);
                 if let Some(index) = frame.frame_index {
                     if accepted {
                         feedback.publish_accepted_frame(index, frame.payload.len() as u32, delivered_at);
@@ -444,6 +449,10 @@ pub extern "system" fn Java_com_opencloudgaming_opennow_NvstBridge_run(
         run(&mut env, &callback, &context, &state)
     }))
     .unwrap_or_else(|_| Err("NVST transport panic; cloud session retained".into()));
+    // The session is over: no more input to route, and a Duo host without a game must stop and
+    // hand any controller the guest was holding back.
+    crate::duo_host::set_active_input(None);
+    crate::duo_host::stop_host();
     // Do not replace a Java exception with another JNI call.
     if !state.stopped.load(Ordering::Acquire) && !env.exception_check().unwrap_or(true) {
         if let Err(message) = result {

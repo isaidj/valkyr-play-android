@@ -3,6 +3,8 @@
 //! Wraps the crates shared with the desktop app (Valkyr Duo, WebRTC transport) behind JNI.
 //! Phase 1 only reports what was built; later phases add the GFN session and Duo.
 
+mod duo_frames;
+mod duo_host;
 mod nvst;
 
 use jni::JNIEnv;
@@ -10,7 +12,7 @@ use jni::objects::JClass;
 use jni::sys::jstring;
 
 /// Commit of valkyr-play-desktop the shared crates come from (keep in sync with Cargo.toml).
-pub const DESKTOP_REV: &str = "510ad72576dd2bc7b8136d6dead691908cd138b9";
+pub const DESKTOP_REV: &str = "57dd1000355d1e8e1a124e5be1f102c872fc5035";
 
 /// What the engine is and which shared code it carries, for logs and the settings screen.
 pub fn engine_info_json() -> String {
