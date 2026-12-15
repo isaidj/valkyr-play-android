@@ -199,3 +199,25 @@ fase 7 (ver respuesta 3). Expone por JNI:
 - Nombres exactos de traits y módulos, y el reparto fino entre `opennow-duo` y `opennow-gfn-webrtc`.
 - Qué ABIs construir (seguir las que hoy produce `build_nvst.py`).
 - Cómo simular `JNIEnv` en tests, o si basta con tests de la capa por debajo del JNI.
+
+## Revisión 1 (2026-12-15): NVST como transporte principal
+
+Hallazgo en la fase 3: el escritorio se conecta a GFN por **NVST** (todo lo que no es `webrtc` va por
+`nvst`, `native/opennow-core/src/streamer.rs`); su WebRTC en Rust es un modo de compatibilidad para
+partners (solo H.264/H.265 SDR, sin AV1, micrófono ni HDR). El reenvío Duo validado en el Mac corre
+sobre NVST. Android ya tiene NVST en Rust (`android/nvst`), con la misma API de transporte en una
+versión vieja (8 errores de compilación contra los crates actuales).
+
+Decidido por el usuario: **el motor Rust de Android usa NVST con los crates compartidos.**
+
+Cambios al diseño:
+- Fase 3 = `android/nvst` pasa a usar los crates compartidos y se funde con `android/engine` en una sola
+  librería `libopennow_engine.so` (se adelanta la fase 7). Se conserva lo propio de Android
+  (decodificador, audio, RTSP sin TEARDOWN, cursor del servidor, FPS hasta 360, partners).
+- "Motor de streaming: Rust (beta)" reemplaza al interruptor "NVST Transport": elegir Rust = NVST.
+  Un ajuste guardado con NVST activado se migra a Rust.
+- Si la asignación de GFN es solo WebRTC, se usa el motor clásico (`org.webrtc`), como Android ya hace
+  hoy con NVST ("honors reported allocation transport"). El WebRTC Rust de compatibilidad queda fuera
+  por ahora (YAGNI): no aporta nada que el clásico no tenga.
+- Fase 4: `duo_tap` se alimenta en el punto donde el motor entrega frames comprimidos a Kotlin, así
+  que el reenvío Duo es independiente del transporte.
