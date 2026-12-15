@@ -1,8 +1,8 @@
 {
-  "versionCode": 237,
-  "versionName": "2.8.6-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.8.6-valkyr-play/Valkyr-Play-2.8.6-Android.apk",
-  "sha256": "5328ca3fa251fb5a506cd40629473cdb8918f8be556fd6a46168104d73ed223b",
-  "sizeBytes": 97073375,
-  "notes": "Valkyr Duo Android 2.8.6: diagnóstico de conexión y relay remoto"
+  "versionCode": 238,
+  "versionName": "2.9.0-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.9.0-valkyr-play/Valkyr-Play-2.9.0-Android.apk",
+  "sha256": "10762743adc2a9edd1f053f324b5e03d5c5130c448db22b5a5fa51b9d3bb6418",
+  "sizeBytes": 98957848,
+  "notes": "Valkyr Play Android 2.9.0: base del motor Rust (beta)"
 }
