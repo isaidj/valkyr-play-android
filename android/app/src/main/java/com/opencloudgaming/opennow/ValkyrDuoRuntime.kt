@@ -1,0 +1,1154 @@
+package com.opencloudgaming.opennow
+
+import android.content.Context
+import android.os.SystemClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.webrtc.DataChannel
+import org.webrtc.DefaultVideoDecoderFactory
+import org.webrtc.DefaultVideoEncoderFactory
+import org.webrtc.EglBase
+import org.webrtc.IceCandidate
+import org.webrtc.MediaConstraints
+import org.webrtc.MediaStream
+import org.webrtc.PeerConnection
+import org.webrtc.PeerConnectionFactory
+import org.webrtc.RtpReceiver
+import org.webrtc.RtpTransceiver
+import org.webrtc.SdpObserver
+import org.webrtc.SessionDescription
+import org.webrtc.SurfaceViewRenderer
+import org.webrtc.VideoFrame
+import org.webrtc.VideoSink
+import org.webrtc.VideoSource
+import org.webrtc.VideoTrack
+import java.nio.ByteBuffer
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+
+internal data class ValkyrDuoGuestUiState(
+    val connected: Boolean = false,
+    val connecting: Boolean = false,
+    val hostConnected: Boolean = false,
+    val roomCode: String = "",
+    val relayBaseUrl: String = "",
+    val nickname: String = "Invitada",
+    val controllerOnly: Boolean = false,
+    val hasVideoFrame: Boolean = false,
+    val videoStatusMessage: String = "",
+    val transportPath: String = "WSS",
+    val rttMs: Int = -1,
+    val duo: DuoStateSnapshot = DuoStateSnapshot(),
+    val pendingRequest: Boolean = false,
+    val bannerMessage: String = "",
+    val bannerAccentHex: String = "#10B981",
+    val laserPings: List<DuoLaserPing> = emptyList(),
+    val errorMessage: String = "",
+) {
+    val canControl: Boolean
+        get() = hostConnected && (duo.mode != DuoMode.Relay || duo.turn == DuoTurn.Guest)
+}
+
+internal data class ValkyrDuoHostUiState(
+    val active: Boolean = false,
+    val connecting: Boolean = false,
+    val roomCode: String = "",
+    val inviteUrl: String = "",
+    val guestConnected: Boolean = false,
+    val guestName: String = "",
+    val transportPath: String = "WSS",
+    val rttMs: Int = -1,
+    val duo: DuoStateSnapshot = DuoStateSnapshot(),
+    val pendingRequestMessage: String = "",
+    val bannerMessage: String = "",
+    val bannerAccentHex: String = "#10B981",
+    val laserPings: List<DuoLaserPing> = emptyList(),
+    val errorMessage: String = "",
+)
+
+private fun parseIceServers(array: JsonArray?): List<PeerConnection.IceServer> {
+    val result = mutableListOf<PeerConnection.IceServer>()
+    array?.forEach { elem ->
+        val obj = runCatching { elem.jsonObject }.getOrNull() ?: return@forEach
+        val urls = mutableListOf<String>()
+        val urlsElem = obj["urls"]
+        if (urlsElem is JsonArray) {
+            urlsElem.forEach { u -> u.jsonPrimitive.contentOrNull?.let(urls::add) }
+        } else {
+            urlsElem?.jsonPrimitive?.contentOrNull?.let(urls::add)
+        }
+        if (urls.isEmpty()) return@forEach
+        val builder = PeerConnection.IceServer.builder(urls)
+        obj["username"]?.jsonPrimitive?.contentOrNull?.let(builder::setUsername)
+        obj["credential"]?.jsonPrimitive?.contentOrNull?.let(builder::setPassword)
+        result += builder.createIceServer()
+    }
+    if (result.isEmpty()) {
+        result += PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
+        result += PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
+    }
+    return result
+}
+
+private open class DuoSdpObserver(
+    private val onCreated: (SessionDescription) -> Unit = {},
+    private val onSet: () -> Unit = {},
+    private val onFailure: (String) -> Unit = {},
+) : SdpObserver {
+    override fun onCreateSuccess(sdp: SessionDescription?) {
+        if (sdp != null) onCreated(sdp)
+    }
+
+    override fun onSetSuccess() {
+        onSet()
+    }
+
+    override fun onCreateFailure(error: String?) {
+        onFailure(error ?: "SDP create failed")
+    }
+
+    override fun onSetFailure(error: String?) {
+        onFailure(error ?: "SDP set failed")
+    }
+}
+
+/**
+ * Android Guest client for Valkyr Duo.
+ * Requires NO GeForce NOW sign-in. Receives WebRTC video/audio from Mac or Android Host,
+ * overlays touch/Bluetooth gamepad input, and supports Relevo / Copiloto / Jugador 2 / ¡Sálvame! / Láser.
+ */
+internal class ValkyrDuoGuestClient(context: Context) {
+    private val appContext = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val httpClient = OkHttpClient.Builder()
+        .pingInterval(15, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .build()
+
+    private val _state = MutableStateFlow(ValkyrDuoGuestUiState())
+    val state: StateFlow<ValkyrDuoGuestUiState> = _state.asStateFlow()
+
+    val eglBase: EglBase by lazy { EglBase.create() }
+    private var factory: PeerConnectionFactory? = null
+    private var peerConnection: PeerConnection? = null
+    private var dataChannel: DataChannel? = null
+    private var remoteVideoTrack: VideoTrack? = null
+    private var attachedRenderer: SurfaceViewRenderer? = null
+    private val firstFrameSink = VideoSink {
+        if (!_state.value.hasVideoFrame) {
+            _state.update { it.copy(hasVideoFrame = true) }
+        }
+    }
+
+    private var webSocket: WebSocket? = null
+    private var iceServers: List<PeerConnection.IceServer> = parseIceServers(null)
+    private val pendingIce = mutableListOf<IceCandidate>()
+    private var remoteDescriptionSet = false
+    private var pingJob: Job? = null
+    private var bannerJob: Job? = null
+    private var laserCleanupJob: Job? = null
+    private var padSeq = 0
+    private val nextPingId = AtomicLong(1L)
+    private var lastSentPad = DuoGamepadSnapshot.Neutral
+    private var lastPadSentMs = 0L
+
+    private fun ensureFactory(): PeerConnectionFactory {
+        factory?.let { return it }
+        WebRtcRuntime.ensureInitialized(appContext)
+        val created = PeerConnectionFactory.builder()
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true))
+            .setVideoDecoderFactory(OpenNowVideoDecoderFactory(eglBase.eglBaseContext))
+            .createPeerConnectionFactory()
+        factory = created
+        return created
+    }
+
+    fun attachVideoRenderer(renderer: SurfaceViewRenderer?) {
+        val old = attachedRenderer
+        if (old === renderer) return
+        old?.let { r -> remoteVideoTrack?.removeSink(r) }
+        attachedRenderer = renderer
+        renderer?.let { r -> remoteVideoTrack?.addSink(r) }
+    }
+
+    fun connect(
+        relayUrl: String,
+        roomCode: String,
+        nickname: String,
+        controllerOnly: Boolean,
+    ) {
+        disconnect()
+        val cleanCode = ValkyrDuoProtocol.normalizeRoomCode(roomCode)
+        val cleanRelay = relayUrl.trim()
+        if (cleanCode.isEmpty() || cleanRelay.isEmpty()) {
+            _state.update {
+                it.copy(errorMessage = "Ingresa el código de sala y la URL del servidor Valkyr Duo.")
+            }
+            return
+        }
+        val effectiveNick = nickname.trim().take(24).ifBlank { "Invitada" }
+        val (wsUrl, _) = ValkyrDuoProtocol.buildRelayUrls(cleanRelay, cleanCode)
+
+        _state.value = ValkyrDuoGuestUiState(
+            connecting = true,
+            roomCode = cleanCode,
+            relayBaseUrl = cleanRelay,
+            nickname = effectiveNick,
+            controllerOnly = controllerOnly,
+        )
+
+        val request = Request.Builder().url(wsUrl).build()
+        webSocket = httpClient.newWebSocket(
+            request,
+            object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    _state.update { it.copy(connected = true, connecting = false, errorMessage = "") }
+                    webSocket.send(ValkyrDuoProtocol.encodeHello("guest", effectiveNick, "android"))
+                    startHeartbeats()
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    val obj = ValkyrDuoProtocol.parseJsonObject(text) ?: return
+                    handleIncomingMessage(obj)
+                }
+
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                    if (this@ValkyrDuoGuestClient.webSocket !== webSocket) return
+                    cleanupPeer()
+                    _state.update {
+                        it.copy(
+                            connected = false,
+                            connecting = false,
+                            hostConnected = false,
+                            errorMessage = t.message ?: "No se pudo conectar a la sala",
+                        )
+                    }
+                }
+
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                    if (this@ValkyrDuoGuestClient.webSocket !== webSocket) return
+                    cleanupPeer()
+                    _state.update { it.copy(connected = false, connecting = false, hostConnected = false) }
+                }
+            },
+        )
+    }
+
+    fun disconnect() {
+        sendNeutralGamepadNow()
+        pingJob?.cancel()
+        pingJob = null
+        bannerJob?.cancel()
+        laserCleanupJob?.cancel()
+        cleanupPeer()
+        val ws = webSocket
+        webSocket = null
+        ws?.close(1000, "Guest left")
+        _state.update {
+            it.copy(
+                connected = false,
+                connecting = false,
+                hostConnected = false,
+                hasVideoFrame = false,
+                pendingRequest = false,
+                rttMs = -1,
+            )
+        }
+    }
+
+    fun release() {
+        disconnect()
+        factory?.dispose()
+        factory = null
+        runCatching { eglBase.release() }
+        scope.cancel()
+    }
+
+    private fun startHeartbeats() {
+        pingJob?.cancel()
+        pingJob = scope.launch {
+            while (isActive) {
+                delay(2_000L)
+                if (_state.value.connected) {
+                    sendControl(ValkyrDuoProtocol.encodePing(System.currentTimeMillis()))
+                }
+            }
+        }
+        laserCleanupJob?.cancel()
+        laserCleanupJob = scope.launch {
+            while (isActive) {
+                delay(250L)
+                val cutoff = SystemClock.elapsedRealtime() - 2_200L
+                val current = _state.value.laserPings
+                if (current.any { it.createdAtMs < cutoff }) {
+                    _state.update { st -> st.copy(laserPings = st.laserPings.filter { it.createdAtMs >= cutoff }) }
+                }
+            }
+        }
+    }
+
+    private fun cleanupPeer() {
+        remoteVideoTrack?.removeSink(firstFrameSink)
+        attachedRenderer?.let { r -> remoteVideoTrack?.removeSink(r) }
+        remoteVideoTrack = null
+        runCatching { dataChannel?.close() }
+        dataChannel = null
+        runCatching { peerConnection?.close() }
+        peerConnection = null
+        pendingIce.clear()
+        remoteDescriptionSet = false
+        _state.update { it.copy(hasVideoFrame = false, transportPath = "WSS") }
+    }
+
+    private fun sendSignal(text: String) {
+        webSocket?.send(text)
+    }
+
+    private fun sendControl(text: String) {
+        val dc = dataChannel
+        if (dc != null && dc.state() == DataChannel.State.OPEN) {
+            val bytes = text.toByteArray(StandardCharsets.UTF_8)
+            if (dc.send(DataChannel.Buffer(ByteBuffer.wrap(bytes), false))) {
+                return
+            }
+        }
+        webSocket?.send(text)
+    }
+
+    private fun handleIncomingMessage(obj: JsonObject) {
+        when (obj["type"]?.jsonPrimitive?.contentOrNull) {
+            "room_ready" -> {
+                iceServers = parseIceServers(obj["iceServers"] as? JsonArray)
+                val hostOnline = obj["peerConnected"]?.jsonPrimitive?.booleanOrNull == true
+                val cachedState = (obj["state"] as? JsonObject)?.let { ValkyrDuoProtocol.decodeDuoState(it) }
+                _state.update {
+                    it.copy(
+                        hostConnected = hostOnline,
+                        duo = cachedState ?: it.duo,
+                    )
+                }
+            }
+            "peer_joined" -> {
+                if (obj["role"]?.jsonPrimitive?.contentOrNull == "host") {
+                    val hostName = obj["name"]?.jsonPrimitive?.contentOrNull
+                    _state.update {
+                        it.copy(
+                            hostConnected = true,
+                            duo = if (!hostName.isNullOrBlank()) it.duo.copy(hostName = hostName) else it.duo,
+                        )
+                    }
+                    showBanner("${hostName ?: "Anfitrión"} conectado", "#8B5CF6")
+                }
+            }
+            "peer_left" -> {
+                if (obj["role"]?.jsonPrimitive?.contentOrNull == "host") {
+                    cleanupPeer()
+                    _state.update { it.copy(hostConnected = false) }
+                    showBanner("El anfitrión se desconectó", "#F59E0B")
+                }
+            }
+            "duo_state" -> {
+                val prev = _state.value.duo
+                val next = ValkyrDuoProtocol.decodeDuoState(obj, prev)
+                _state.update { it.copy(duo = next, pendingRequest = false) }
+                if (prev.turn != next.turn && next.mode == DuoMode.Relay) {
+                    if (next.turn == DuoTurn.Guest) {
+                        val charLabel = next.guestChar.ifBlank { _state.value.nickname }
+                        showBanner("🎮 ¡Es tu turno ($charLabel)!", "#10B981")
+                    } else {
+                        val hostLabel = next.hostChar.ifBlank { next.hostName }
+                        showBanner("🔄 Turno de $hostLabel", "#F59E0B")
+                    }
+                } else if (prev.mode != next.mode) {
+                    val modeName = when (next.mode) {
+                        DuoMode.Relay -> "Modo Relevo (Turnos)"
+                        DuoMode.CoPilot -> "Modo Copiloto"
+                        DuoMode.Player2 -> "Modo Jugador 2"
+                    }
+                    showBanner("⚡ $modeName", "#8B5CF6")
+                }
+            }
+            "sdp_offer" -> {
+                val sdp = obj["sdp"]?.jsonPrimitive?.contentOrNull ?: return
+                if (!_state.value.controllerOnly) {
+                    handleSdpOffer(sdp)
+                }
+            }
+            "ice_candidate" -> {
+                val cand = obj["candidate"]?.jsonPrimitive?.contentOrNull ?: return
+                val mid = obj["sdpMid"]?.jsonPrimitive?.contentOrNull ?: "0"
+                val idx = obj["sdpMLineIndex"]?.jsonPrimitive?.intOrNull ?: 0
+                val ice = IceCandidate(mid, idx, cand)
+                val pc = peerConnection
+                if (pc != null && remoteDescriptionSet) {
+                    pc.addIceCandidate(ice)
+                } else {
+                    pendingIce += ice
+                }
+            }
+            "request_response" -> {
+                val accepted = obj["accepted"]?.jsonPrimitive?.booleanOrNull == true
+                _state.update { it.copy(pendingRequest = false) }
+                if (accepted) {
+                    showBanner("🎮 ¡Te pasaron el mando!", "#10B981")
+                } else {
+                    showBanner("${_state.value.duo.hostName} pidió esperar un momento", "#F59E0B")
+                }
+            }
+            "laser_ping" -> {
+                val ping = ValkyrDuoProtocol.decodeLaserPing(
+                    obj,
+                    SystemClock.elapsedRealtime(),
+                    nextPingId.getAndIncrement(),
+                ) ?: return
+                _state.update { it.copy(laserPings = (it.laserPings + ping).takeLast(8)) }
+            }
+            "ping" -> {
+                val ts = ValkyrDuoProtocol.decodeTimestamp(obj) ?: System.currentTimeMillis()
+                sendControl(ValkyrDuoProtocol.encodePong(ts))
+            }
+            "pong" -> {
+                val ts = ValkyrDuoProtocol.decodeTimestamp(obj) ?: return
+                val rtt = (System.currentTimeMillis() - ts).coerceAtLeast(1L).toInt()
+                _state.update { it.copy(rttMs = rtt) }
+            }
+        }
+    }
+
+    private fun handleSdpOffer(sdp: String) {
+        cleanupPeer()
+        _state.update { it.copy(videoStatusMessage = "Negociando video con el anfitrión...") }
+        val pcf = ensureFactory()
+        val config = PeerConnection.RTCConfiguration(iceServers).apply {
+            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+            bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
+        }
+        val pc = pcf.createPeerConnection(
+            config,
+            object : PeerConnection.Observer {
+                override fun onIceCandidate(candidate: IceCandidate?) {
+                    if (candidate == null) return
+                    sendSignal(
+                        buildJsonObject {
+                            put("type", "ice_candidate")
+                            put("candidate", candidate.sdp)
+                            put("sdpMid", candidate.sdpMid)
+                            put("sdpMLineIndex", candidate.sdpMLineIndex)
+                        }.toString(),
+                    )
+                }
+
+                override fun onDataChannel(channel: DataChannel?) {
+                    if (channel == null) return
+                    dataChannel = channel
+                    channel.registerObserver(
+                        object : DataChannel.Observer {
+                            override fun onBufferedAmountChange(previousAmount: Long) = Unit
+                            override fun onStateChange() {
+                                val path = if (channel.state() == DataChannel.State.OPEN) "P2P" else "WSS"
+                                _state.update { it.copy(transportPath = path) }
+                            }
+
+                            override fun onMessage(buffer: DataChannel.Buffer?) {
+                                val buf = buffer?.data ?: return
+                                val bytes = ByteArray(buf.remaining())
+                                buf.get(bytes)
+                                val txt = String(bytes, StandardCharsets.UTF_8)
+                                ValkyrDuoProtocol.parseJsonObject(txt)?.let(::handleIncomingMessage)
+                            }
+                        },
+                    )
+                }
+
+                override fun onTrack(transceiver: RtpTransceiver?) {
+                    val track = transceiver?.receiver?.track()
+                    if (track is VideoTrack) {
+                        remoteVideoTrack?.removeSink(firstFrameSink)
+                        attachedRenderer?.let { r -> remoteVideoTrack?.removeSink(r) }
+                        remoteVideoTrack = track
+                        track.setEnabled(true)
+                        track.addSink(firstFrameSink)
+                        attachedRenderer?.let { r -> track.addSink(r) }
+                        _state.update { it.copy(videoStatusMessage = "Esperando primer fotograma...") }
+                        sendSignal(buildJsonObject { put("type", "keyframe_request") }.toString())
+                    }
+                }
+
+                override fun onSignalingChange(s: PeerConnection.SignalingState?) = Unit
+                override fun onIceConnectionChange(s: PeerConnection.IceConnectionState?) {
+                    when (s) {
+                        PeerConnection.IceConnectionState.CHECKING -> {
+                            _state.update { it.copy(videoStatusMessage = "Conectando enlace P2P (ICE)...") }
+                        }
+                        PeerConnection.IceConnectionState.CONNECTED,
+                        PeerConnection.IceConnectionState.COMPLETED,
+                        -> {
+                            _state.update {
+                                it.copy(
+                                    transportPath = if (dataChannel?.state() == DataChannel.State.OPEN) "P2P" else "WebRTC",
+                                    videoStatusMessage = "Enlace P2P listo · Esperando video...",
+                                )
+                            }
+                            sendSignal(buildJsonObject { put("type", "keyframe_request") }.toString())
+                        }
+                        PeerConnection.IceConnectionState.FAILED -> {
+                            _state.update {
+                                it.copy(
+                                    transportPath = "WSS",
+                                    videoStatusMessage = "La red bloqueó el video P2P (CGNAT/Firewall). Prueba mismo Wi-Fi, configura TURN o usa Modo Solo Mando.",
+                                )
+                            }
+                        }
+                        PeerConnection.IceConnectionState.DISCONNECTED -> {
+                            _state.update {
+                                it.copy(
+                                    transportPath = "WSS",
+                                    videoStatusMessage = "Video P2P pausado · Reconectando...",
+                                )
+                            }
+                        }
+                        else -> Unit
+                    }
+                }
+
+                override fun onIceConnectionReceivingChange(b: Boolean) = Unit
+                override fun onIceGatheringChange(s: PeerConnection.IceGatheringState?) = Unit
+                override fun onIceCandidatesRemoved(c: Array<out IceCandidate>?) = Unit
+                override fun onAddStream(s: MediaStream?) = Unit
+                override fun onRemoveStream(s: MediaStream?) = Unit
+                override fun onRenegotiationNeeded() = Unit
+                override fun onAddTrack(r: RtpReceiver?, s: Array<out MediaStream>?) = Unit
+            },
+        ) ?: return
+
+        peerConnection = pc
+        pc.setRemoteDescription(
+            DuoSdpObserver(
+                onSet = {
+                    remoteDescriptionSet = true
+                    pendingIce.forEach { pc.addIceCandidate(it) }
+                    pendingIce.clear()
+                    pc.createAnswer(
+                        DuoSdpObserver(
+                            onCreated = { answer ->
+                                pc.setLocalDescription(
+                                    DuoSdpObserver(
+                                        onSet = {
+                                            _state.update { it.copy(videoStatusMessage = "Conectando enlace P2P (ICE)...") }
+                                            sendSignal(
+                                                buildJsonObject {
+                                                    put("type", "sdp_answer")
+                                                    put("sdp", answer.description)
+                                                }.toString(),
+                                            )
+                                        },
+                                        onFailure = { err ->
+                                            _state.update { it.copy(videoStatusMessage = "Error local WebRTC: $err") }
+                                        },
+                                    ),
+                                    answer,
+                                )
+                            },
+                            onFailure = { err ->
+                                _state.update { it.copy(videoStatusMessage = "Error al crear respuesta WebRTC: $err") }
+                            },
+                        ),
+                        MediaConstraints(),
+                    )
+                },
+                onFailure = { err ->
+                    _state.update { it.copy(videoStatusMessage = "Error al aceptar oferta de video: $err") }
+                },
+            ),
+            SessionDescription(SessionDescription.Type.OFFER, sdp),
+        )
+    }
+
+    fun setControllerOnlyLocal(enabled: Boolean) {
+        if (enabled) {
+            cleanupPeer()
+        }
+        _state.update { it.copy(controllerOnly = enabled) }
+    }
+
+    fun sendGamepad(snapshot: DuoGamepadSnapshot) {
+        if (!_state.value.canControl) return
+        val now = SystemClock.elapsedRealtime()
+        val changed = snapshot != lastSentPad
+        val keepaliveDue = !snapshot.isNeutral && (now - lastPadSentMs) >= 220L
+        if (!changed && !keepaliveDue) return
+        lastSentPad = snapshot
+        lastPadSentMs = now
+        padSeq += 1
+        sendControl(ValkyrDuoProtocol.encodeGamepad(snapshot, padSeq))
+    }
+
+    fun sendNeutralGamepadNow() {
+        lastSentPad = DuoGamepadSnapshot.Neutral
+        padSeq += 1
+        sendControl(ValkyrDuoProtocol.encodeGamepad(DuoGamepadSnapshot.Neutral, padSeq))
+    }
+
+    fun requestControl() {
+        if (_state.value.pendingRequest) return
+        _state.update { it.copy(pendingRequest = true) }
+        sendControl(ValkyrDuoProtocol.encodeRequestControl("${_state.value.nickname} pide el mando"))
+    }
+
+    fun panicHandoff() {
+        sendNeutralGamepadNow()
+        sendControl(ValkyrDuoProtocol.encodePanicHandoff("salvame"))
+        showBanner("🆘 ¡Sálvame! Control devuelto a ${_state.value.duo.hostName}", "#FF3B5C")
+    }
+
+    fun sendLaserPing(x: Float, y: Float) {
+        val label = _state.value.duo.guestChar.ifBlank { _state.value.nickname }
+        val ping = DuoLaserPing(
+            id = nextPingId.getAndIncrement(),
+            x = x.coerceIn(0f, 1f),
+            y = y.coerceIn(0f, 1f),
+            colorHex = "#38BDF8",
+            label = label,
+            sender = "guest",
+            createdAtMs = SystemClock.elapsedRealtime(),
+        )
+        _state.update { it.copy(laserPings = (it.laserPings + ping).takeLast(8)) }
+        sendControl(ValkyrDuoProtocol.encodeLaserPing(x, y, "guest", "#38BDF8", label))
+    }
+
+    private fun showBanner(message: String, accentHex: String) {
+        _state.update { it.copy(bannerMessage = message, bannerAccentHex = accentHex) }
+        bannerJob?.cancel()
+        bannerJob = scope.launch {
+            delay(2_400L)
+            _state.update { it.copy(bannerMessage = "") }
+        }
+    }
+}
+
+/**
+ * Android Host client for Valkyr Duo.
+ * Runs inside an active GeForce NOW stream on Android, taps GFN's decoded VideoTrack via VideoSink -> VideoSource
+ * (hardware H.264 encoder) and routes Guest inputs cleanly through [ValkyrDuoArbiter].
+ */
+internal class ValkyrDuoHostClient(
+    context: Context,
+    val arbiter: ValkyrDuoArbiter,
+    private val onRoutedInput: (DuoRoutedInput) -> Unit,
+) : VideoSink {
+    private val appContext = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val httpClient = OkHttpClient.Builder()
+        .pingInterval(15, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .build()
+
+    private val _state = MutableStateFlow(ValkyrDuoHostUiState())
+    val state: StateFlow<ValkyrDuoHostUiState> = _state.asStateFlow()
+
+    private var eglBase: EglBase? = null
+    private var factory: PeerConnectionFactory? = null
+    private var peerConnection: PeerConnection? = null
+    private var videoSource: VideoSource? = null
+    private var localVideoTrack: VideoTrack? = null
+    private var dataChannel: DataChannel? = null
+    private var webSocket: WebSocket? = null
+    private var iceServers: List<PeerConnection.IceServer> = parseIceServers(null)
+    private var watchdogJob: Job? = null
+    private var bannerJob: Job? = null
+    private var requestJob: Job? = null
+    private val nextPingId = AtomicLong(1L)
+
+    override fun onFrame(frame: VideoFrame) {
+        val observer = videoSource?.capturerObserver ?: return
+        if (!_state.value.active || !_state.value.guestConnected) return
+        if (_state.value.duo.videoMode != DuoVideoMode.WebRtc) return
+        frame.retain()
+        try {
+            observer.onFrameCaptured(frame)
+        } finally {
+            frame.release()
+        }
+    }
+
+    fun start(
+        relayUrl: String,
+        hostName: String,
+        gameTitle: String,
+        mode: DuoMode = DuoMode.Relay,
+        videoMode: DuoVideoMode = DuoVideoMode.WebRtc,
+        hostChar: String = "",
+        guestChar: String = "",
+        allowGuestKbMouse: Boolean = false,
+    ) {
+        stop()
+        val cleanRelay = relayUrl.trim()
+        if (cleanRelay.isEmpty()) {
+            _state.update {
+                it.copy(errorMessage = "Configura la URL del servidor Valkyr Duo Relay (Cloudflare Workers).")
+            }
+            return
+        }
+        val roomCode = ValkyrDuoProtocol.generateRoomCode()
+        val (wsUrl, inviteUrl) = ValkyrDuoProtocol.buildRelayUrls(cleanRelay, roomCode)
+        val effectiveHost = hostName.trim().take(24).ifBlank { "Anfitrión" }
+        val initialDuo = DuoStateSnapshot(
+            mode = mode,
+            turn = DuoTurn.Host,
+            hostName = effectiveHost,
+            guestName = "Invitado",
+            hostChar = hostChar.trim().take(24),
+            guestChar = guestChar.trim().take(24),
+            gameTitle = gameTitle.trim().take(48),
+            videoMode = videoMode,
+            allowGuestKbMouse = allowGuestKbMouse,
+        )
+        arbiter.activate(mode, DuoTurn.Host, allowGuestKbMouse)
+
+        _state.value = ValkyrDuoHostUiState(
+            active = true,
+            connecting = true,
+            roomCode = roomCode,
+            inviteUrl = inviteUrl,
+            duo = initialDuo,
+        )
+
+        val request = Request.Builder().url(wsUrl).build()
+        webSocket = httpClient.newWebSocket(
+            request,
+            object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    _state.update { it.copy(connecting = false, errorMessage = "") }
+                    webSocket.send(ValkyrDuoProtocol.encodeHello("host", effectiveHost, "android", gameTitle))
+                    startLoops()
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    val obj = ValkyrDuoProtocol.parseJsonObject(text) ?: return
+                    handleIncoming(obj)
+                }
+
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                    if (this@ValkyrDuoHostClient.webSocket !== webSocket) return
+                    handleStopInternal(t.message ?: "Error al conectar con el servidor Relay")
+                }
+
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                    if (this@ValkyrDuoHostClient.webSocket !== webSocket) return
+                    handleStopInternal("")
+                }
+            },
+        )
+    }
+
+    fun stop() {
+        handleStopInternal("")
+    }
+
+    private fun handleStopInternal(error: String) {
+        watchdogJob?.cancel()
+        watchdogJob = null
+        bannerJob?.cancel()
+        requestJob?.cancel()
+        cleanupPeer()
+        val ws = webSocket
+        webSocket = null
+        ws?.close(1000, "Host stopped")
+        arbiter.deactivate().forEach(onRoutedInput)
+        _state.update {
+            it.copy(
+                active = false,
+                connecting = false,
+                guestConnected = false,
+                pendingRequestMessage = "",
+                rttMs = -1,
+                errorMessage = error,
+            )
+        }
+    }
+
+    fun release() {
+        stop()
+        factory?.dispose()
+        factory = null
+        runCatching { eglBase?.release() }
+        eglBase = null
+        scope.cancel()
+    }
+
+    private fun startLoops() {
+        watchdogJob?.cancel()
+        watchdogJob = scope.launch {
+            var ticks = 0
+            while (isActive) {
+                delay(150L)
+                ticks += 1
+                val now = SystemClock.elapsedRealtime()
+                arbiter.watchdogTick(now).forEach(onRoutedInput)
+                val cutoff = now - 2_200L
+                if (_state.value.laserPings.any { it.createdAtMs < cutoff }) {
+                    _state.update { st -> st.copy(laserPings = st.laserPings.filter { it.createdAtMs >= cutoff }) }
+                }
+                if (ticks % 13 == 0 && _state.value.guestConnected) {
+                    sendControl(ValkyrDuoProtocol.encodePing(System.currentTimeMillis()))
+                }
+            }
+        }
+    }
+
+    private fun sendControl(text: String) {
+        val dc = dataChannel
+        if (dc != null && dc.state() == DataChannel.State.OPEN) {
+            val bytes = text.toByteArray(StandardCharsets.UTF_8)
+            if (dc.send(DataChannel.Buffer(ByteBuffer.wrap(bytes), false))) return
+        }
+        webSocket?.send(text)
+    }
+
+    private fun broadcastState() {
+        sendControl(ValkyrDuoProtocol.encodeDuoState(_state.value.duo))
+    }
+
+    fun setMode(mode: DuoMode) {
+        arbiter.setMode(mode).forEach(onRoutedInput)
+        _state.update { it.copy(duo = it.duo.copy(mode = mode)) }
+        broadcastState()
+    }
+
+    fun setTurn(turn: DuoTurn) {
+        arbiter.setTurn(turn).forEach(onRoutedInput)
+        _state.update { it.copy(duo = it.duo.copy(turn = turn)) }
+        broadcastState()
+        val d = _state.value.duo
+        if (turn == DuoTurn.Guest) {
+            showBanner("🔄 Mando cedido a ${d.guestChar.ifBlank { d.guestName }}", "#38BDF8")
+        } else {
+            showBanner("🎮 Tu turno · ${d.hostChar.ifBlank { d.hostName }}", "#10B981")
+        }
+    }
+
+    fun toggleTurn() {
+        val next = if (_state.value.duo.turn == DuoTurn.Guest) DuoTurn.Host else DuoTurn.Guest
+        setTurn(next)
+    }
+
+    fun setCharacters(hostChar: String, guestChar: String) {
+        _state.update {
+            it.copy(duo = it.duo.copy(hostChar = hostChar.trim().take(24), guestChar = guestChar.trim().take(24)))
+        }
+        broadcastState()
+    }
+
+    fun setVideoMode(videoMode: DuoVideoMode) {
+        _state.update { it.copy(duo = it.duo.copy(videoMode = videoMode)) }
+        if (videoMode == DuoVideoMode.ControllerOnly) {
+            cleanupPeer()
+        } else if (_state.value.guestConnected && peerConnection == null) {
+            startWebRtcOffer()
+        }
+        broadcastState()
+    }
+
+    fun setAllowGuestKbMouse(allow: Boolean) {
+        arbiter.setAllowGuestKbMouse(allow).forEach(onRoutedInput)
+        _state.update { it.copy(duo = it.duo.copy(allowGuestKbMouse = allow)) }
+        broadcastState()
+    }
+
+    fun respondControlRequest(accepted: Boolean) {
+        requestJob?.cancel()
+        _state.update { it.copy(pendingRequestMessage = "") }
+        sendControl(ValkyrDuoProtocol.encodeRequestResponse(accepted))
+        if (accepted) setTurn(DuoTurn.Guest)
+    }
+
+    fun sendLaserPing(x: Float, y: Float) {
+        val d = _state.value.duo
+        val label = d.hostChar.ifBlank { d.hostName }
+        val ping = DuoLaserPing(
+            id = nextPingId.getAndIncrement(),
+            x = x.coerceIn(0f, 1f),
+            y = y.coerceIn(0f, 1f),
+            colorHex = "#FF3B5C",
+            label = label,
+            sender = "host",
+            createdAtMs = SystemClock.elapsedRealtime(),
+        )
+        _state.update { it.copy(laserPings = (it.laserPings + ping).takeLast(8)) }
+        sendControl(ValkyrDuoProtocol.encodeLaserPing(x, y, "host", "#FF3B5C", label))
+    }
+
+    private fun handleIncoming(obj: JsonObject) {
+        val now = SystemClock.elapsedRealtime()
+        when (obj["type"]?.jsonPrimitive?.contentOrNull) {
+            "room_ready" -> {
+                iceServers = parseIceServers(obj["iceServers"] as? JsonArray)
+                val guestHere = obj["peerConnected"]?.jsonPrimitive?.booleanOrNull == true
+                if (guestHere) {
+                    val gName = obj["peerName"]?.jsonPrimitive?.contentOrNull ?: "Invitado"
+                    onGuestJoined(gName)
+                }
+            }
+            "peer_joined" -> {
+                if (obj["role"]?.jsonPrimitive?.contentOrNull == "guest") {
+                    val gName = obj["name"]?.jsonPrimitive?.contentOrNull ?: "Invitado"
+                    onGuestJoined(gName)
+                }
+            }
+            "peer_left" -> {
+                if (obj["role"]?.jsonPrimitive?.contentOrNull == "guest") {
+                    cleanupPeer()
+                    arbiter.setGuestConnected(false).forEach(onRoutedInput)
+                    _state.update {
+                        it.copy(
+                            guestConnected = false,
+                            duo = it.duo.copy(turn = DuoTurn.Host),
+                            rttMs = -1,
+                            pendingRequestMessage = "",
+                        )
+                    }
+                    showBanner("Invitado desconectado · Control asegurado", "#F59E0B")
+                }
+            }
+            "sdp_answer" -> {
+                val sdp = obj["sdp"]?.jsonPrimitive?.contentOrNull ?: return
+                peerConnection?.setRemoteDescription(
+                    DuoSdpObserver(),
+                    SessionDescription(SessionDescription.Type.ANSWER, sdp),
+                )
+            }
+            "ice_candidate" -> {
+                val cand = obj["candidate"]?.jsonPrimitive?.contentOrNull ?: return
+                val mid = obj["sdpMid"]?.jsonPrimitive?.contentOrNull ?: "0"
+                val idx = obj["sdpMLineIndex"]?.jsonPrimitive?.intOrNull ?: 0
+                peerConnection?.addIceCandidate(IceCandidate(mid, idx, cand))
+            }
+            "gamepad" -> {
+                val pad = ValkyrDuoProtocol.decodeGamepad(obj)
+                arbiter.submitGuestGamepad(pad, now)?.let(onRoutedInput)
+            }
+            "key" -> {
+                val vk = obj["vk"]?.jsonPrimitive?.intOrNull ?: return
+                val mods = obj["mods"]?.jsonPrimitive?.intOrNull ?: 0
+                val down = obj["down"]?.jsonPrimitive?.booleanOrNull ?: false
+                arbiter.submitGuestKey(vk, mods, down, now)?.let(onRoutedInput)
+            }
+            "mouse_rel" -> {
+                val dx = obj["dx"]?.jsonPrimitive?.intOrNull ?: 0
+                val dy = obj["dy"]?.jsonPrimitive?.intOrNull ?: 0
+                arbiter.submitGuestMouseRel(dx, dy)?.let(onRoutedInput)
+            }
+            "mouse_btn" -> {
+                val btn = obj["button"]?.jsonPrimitive?.intOrNull ?: return
+                val down = obj["down"]?.jsonPrimitive?.booleanOrNull ?: false
+                arbiter.submitGuestMouseButton(btn, down, now)?.let(onRoutedInput)
+            }
+            "mouse_wheel" -> {
+                val dx = obj["dx"]?.jsonPrimitive?.intOrNull ?: 0
+                val dy = obj["dy"]?.jsonPrimitive?.intOrNull ?: 0
+                arbiter.submitGuestMouseWheel(dx, dy)?.let(onRoutedInput)
+            }
+            "request_control" -> {
+                val gName = _state.value.guestName.ifBlank { "Invitado" }
+                _state.update { it.copy(pendingRequestMessage = "✋ $gName pide el mando") }
+                requestJob?.cancel()
+                requestJob = scope.launch {
+                    delay(12_000L)
+                    _state.update { it.copy(pendingRequestMessage = "") }
+                }
+            }
+            "panic_handoff" -> {
+                arbiter.panicHandoff().forEach(onRoutedInput)
+                _state.update {
+                    it.copy(
+                        duo = it.duo.copy(turn = DuoTurn.Host),
+                        pendingRequestMessage = "",
+                    )
+                }
+                broadcastState()
+                showBanner("🆘 ¡Sálvame! ${_state.value.guestName} te devolvió el mando", "#FF3B5C")
+            }
+            "laser_ping" -> {
+                val ping = ValkyrDuoProtocol.decodeLaserPing(obj, now, nextPingId.getAndIncrement()) ?: return
+                _state.update { it.copy(laserPings = (it.laserPings + ping).takeLast(8)) }
+            }
+            "ping" -> {
+                val ts = ValkyrDuoProtocol.decodeTimestamp(obj) ?: System.currentTimeMillis()
+                sendControl(ValkyrDuoProtocol.encodePong(ts))
+            }
+            "pong" -> {
+                val ts = ValkyrDuoProtocol.decodeTimestamp(obj) ?: return
+                val rtt = (System.currentTimeMillis() - ts).coerceAtLeast(1L).toInt()
+                _state.update { it.copy(rttMs = rtt) }
+            }
+        }
+    }
+
+    private fun onGuestJoined(name: String) {
+        arbiter.setGuestConnected(true)
+        _state.update {
+            it.copy(
+                guestConnected = true,
+                guestName = name,
+                duo = it.duo.copy(guestName = name),
+            )
+        }
+        broadcastState()
+        showBanner("$name se unió a Valkyr Duo", "#8B5CF6")
+        if (_state.value.duo.videoMode == DuoVideoMode.WebRtc) {
+            startWebRtcOffer()
+        }
+    }
+
+    private fun ensureFactory(): PeerConnectionFactory {
+        factory?.let { return it }
+        WebRtcRuntime.ensureInitialized(appContext)
+        val egl = eglBase ?: EglBase.create().also { eglBase = it }
+        val created = PeerConnectionFactory.builder()
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(egl.eglBaseContext, true, true))
+            .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl.eglBaseContext))
+            .createPeerConnectionFactory()
+        factory = created
+        return created
+    }
+
+    private fun cleanupPeer() {
+        runCatching { dataChannel?.close() }
+        dataChannel = null
+        runCatching { localVideoTrack?.dispose() }
+        localVideoTrack = null
+        runCatching { videoSource?.dispose() }
+        videoSource = null
+        runCatching { peerConnection?.close() }
+        peerConnection = null
+        _state.update { it.copy(transportPath = "WSS") }
+    }
+
+    private fun startWebRtcOffer() {
+        cleanupPeer()
+        val pcf = ensureFactory()
+        val config = PeerConnection.RTCConfiguration(iceServers).apply {
+            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+            bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
+        }
+        val pc = pcf.createPeerConnection(
+            config,
+            object : PeerConnection.Observer {
+                override fun onIceCandidate(candidate: IceCandidate?) {
+                    if (candidate == null) return
+                    webSocket?.send(
+                        buildJsonObject {
+                            put("type", "ice_candidate")
+                            put("candidate", candidate.sdp)
+                            put("sdpMid", candidate.sdpMid)
+                            put("sdpMLineIndex", candidate.sdpMLineIndex)
+                        }.toString(),
+                    )
+                }
+
+                override fun onIceConnectionChange(s: PeerConnection.IceConnectionState?) {
+                    if (s == PeerConnection.IceConnectionState.CONNECTED || s == PeerConnection.IceConnectionState.COMPLETED) {
+                        _state.update { it.copy(transportPath = if (dataChannel?.state() == DataChannel.State.OPEN) "P2P" else "WebRTC") }
+                    }
+                }
+
+                override fun onSignalingChange(s: PeerConnection.SignalingState?) = Unit
+                override fun onIceConnectionReceivingChange(b: Boolean) = Unit
+                override fun onIceGatheringChange(s: PeerConnection.IceGatheringState?) = Unit
+                override fun onIceCandidatesRemoved(c: Array<out IceCandidate>?) = Unit
+                override fun onAddStream(s: MediaStream?) = Unit
+                override fun onRemoveStream(s: MediaStream?) = Unit
+                override fun onDataChannel(c: DataChannel?) = Unit
+                override fun onRenegotiationNeeded() = Unit
+                override fun onAddTrack(r: RtpReceiver?, s: Array<out MediaStream>?) = Unit
+            },
+        ) ?: return
+
+        peerConnection = pc
+        val source = pcf.createVideoSource(false)
+        videoSource = source
+        val track = pcf.createVideoTrack("valkyr-duo-video", source)
+        track.setEnabled(true)
+        localVideoTrack = track
+        pc.addTrack(track, listOf("valkyr-duo"))
+
+        val dcInit = DataChannel.Init().apply {
+            ordered = true
+        }
+        val dc = pc.createDataChannel("valkyr-duo", dcInit)
+        dataChannel = dc
+        dc.registerObserver(
+            object : DataChannel.Observer {
+                override fun onBufferedAmountChange(previousAmount: Long) = Unit
+                override fun onStateChange() {
+                    val path = if (dc.state() == DataChannel.State.OPEN) "P2P" else "WSS"
+                    _state.update { it.copy(transportPath = path) }
+                }
+
+                override fun onMessage(buffer: DataChannel.Buffer?) {
+                    val buf = buffer?.data ?: return
+                    val bytes = ByteArray(buf.remaining())
+                    buf.get(bytes)
+                    val txt = String(bytes, StandardCharsets.UTF_8)
+                    ValkyrDuoProtocol.parseJsonObject(txt)?.let(::handleIncoming)
+                }
+            },
+        )
+
+        pc.createOffer(
+            DuoSdpObserver(
+                onCreated = { offer ->
+                    pc.setLocalDescription(
+                        DuoSdpObserver(
+                            onSet = {
+                                webSocket?.send(
+                                    buildJsonObject {
+                                        put("type", "sdp_offer")
+                                        put("sdp", offer.description)
+                                    }.toString(),
+                                )
+                            },
+                        ),
+                        offer,
+                    )
+                },
+            ),
+            MediaConstraints(),
+        )
+    }
+
+    private fun showBanner(message: String, accentHex: String) {
+        _state.update { it.copy(bannerMessage = message, bannerAccentHex = accentHex) }
+        bannerJob?.cancel()
+        bannerJob = scope.launch {
+            delay(2_400L)
+            _state.update { it.copy(bannerMessage = "") }
+        }
+    }
+}
