@@ -97,7 +97,6 @@ impl Drop for AudioWorker {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use opennow_streamer_transport::NvstMediaConsumers;
 
     fn packet() -> EncodedMediaFrame {
         EncodedMediaFrame {
@@ -105,12 +104,14 @@ mod tests {
             codec: "opus".into(),
             payload: Arc::from([1]),
             frame_index: None,
+            sender_timing: None,
             rtp_timestamp: 960,
             clock_rate_hz: 48000,
             channels: Some(2),
             received_at_us: 0,
             keyframe: false,
             contiguous: true,
+            ssrc: None,
         }
     }
 
@@ -127,16 +128,14 @@ mod tests {
         })
         .unwrap();
         let (video, _stalled_decoder) = mpsc::sync_channel(1);
-        let consumers = NvstMediaConsumers {
-            video,
-            audio: worker.consumer(),
-        };
-        consumers.video.try_send(packet()).unwrap();
-        assert!(consumers.video.try_send(packet()).is_err());
+        // Video and audio queues are independent (the demux keeps it that way, see demux.rs).
+        let audio = worker.consumer();
+        video.try_send(packet()).unwrap();
+        assert!(video.try_send(packet()).is_err());
         for timestamp in 0..16 {
             let mut frame = packet();
             frame.rtp_timestamp = timestamp;
-            consumers.audio.try_send(frame).unwrap();
+            audio.try_send(frame).unwrap();
             assert_eq!(
                 playback.recv_timeout(Duration::from_secs(1)).unwrap(),
                 timestamp

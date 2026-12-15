@@ -21,7 +21,7 @@ Run the transform tests before the Android unit suite and APK build:
 ```sh
 cd android
 ./gradlew :buildSrc:test :app:testDebugUnitTest :app:assembleDebug
-cargo test --locked --manifest-path nvst/Cargo.toml --workspace
+cargo test --locked --manifest-path engine/Cargo.toml
 ```
 
 The tests inject failure conditions; passing them does not establish that a

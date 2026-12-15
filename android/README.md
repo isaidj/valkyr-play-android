@@ -121,6 +121,6 @@ Gradle builds the pinned Rust sources for all four packaged ABIs using its NDK, 
 page alignment. No precompiled NVST binaries are downloaded. The initial build downloads crates;
 later builds reuse Cargo and Gradle outputs. `CARGO` can select an alternative Cargo executable.
 
-Protocol validation: `cargo test --manifest-path nvst/Cargo.toml --workspace`.
+Protocol validation: `cargo test --locked --manifest-path engine/Cargo.toml`.
 Live GFN playback, touch/controller hardware, HDR output, and network-loss recovery still need
-physical-device verification. Source provenance and Android-specific differences: `nvst/UPSTREAM.md`.
+physical-device verification. Source provenance and Android-specific differences: `engine/UPSTREAM.md`.

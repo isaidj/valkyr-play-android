@@ -148,7 +148,7 @@ internal fun nvstEncodedImage(
 
 @Keep
 internal object NvstBridge {
-    init { System.loadLibrary("opennow_nvst") }
+    init { System.loadLibrary("opennow_engine") }
     external fun create(): Long
     external fun run(handle: Long, context: String, callback: NvstTransport)
     external fun stop(handle: Long)

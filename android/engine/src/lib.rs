@@ -3,6 +3,8 @@
 //! Wraps the crates shared with the desktop app (Valkyr Duo, WebRTC transport) behind JNI.
 //! Phase 1 only reports what was built; later phases add the GFN session and Duo.
 
+mod nvst;
+
 use jni::JNIEnv;
 use jni::objects::JClass;
 use jni::sys::jstring;

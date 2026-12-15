@@ -15,10 +15,17 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 jni = "0.21"
 serde_json = "1"
+getrandom = "0.3"
+opus = "0.3.1"
+audiopus_sys = { version = "0.2.2", features = ["static"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"] }
+# Android has no system trust store rustls can read: bundle the WebPKI roots.
+tungstenite = { version = "0.28", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 # Shared engine crates: single source of truth in valkyr-play-desktop (branch valkyr-play-macos).
 # Move every rev together, and keep the str0m patch below on the same rev.
 opennow-duo = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "510ad72576dd2bc7b8136d6dead691908cd138b9" }
 opennow-media-types = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "510ad72576dd2bc7b8136d6dead691908cd138b9" }
+opennow-streamer-hid = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "510ad72576dd2bc7b8136d6dead691908cd138b9" }
 opennow-streamer-protocol = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "510ad72576dd2bc7b8136d6dead691908cd138b9" }
 opennow-streamer-transport = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "510ad72576dd2bc7b8136d6dead691908cd138b9" }
 
@@ -28,4 +35,5 @@ str0m = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "510ad725
 [profile.release]
 lto = "thin"
 codegen-units = 1
+strip = true
 panic = "unwind"

@@ -1243,7 +1243,7 @@ fn resolution(context: &SessionContext) -> (u64, u64) {
         .unwrap_or((1920, 1080))
 }
 
-fn negotiated_fps(context: &SessionContext) -> u64 {
+pub(crate) fn negotiated_fps(context: &SessionContext) -> u64 {
     context
         .session
         .extra

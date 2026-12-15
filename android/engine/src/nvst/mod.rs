@@ -1,5 +1,6 @@
 //! Android owns presentation and the allocated CloudMatch session. This adapter owns only an attachment.
 mod audio_worker;
+mod demux;
 mod microphone;
 mod nvst_rtsp;
 
@@ -146,7 +147,8 @@ pub extern "system" fn Java_com_opencloudgaming_opennow_NvstBridge_microphone(
     let control = state.control.lock().unwrap().clone();
     control.is_some_and(|c| {
         !state.stopped.load(Ordering::Acquire)
-            && c.send_microphone(payload, timestamp as u32, restart != 0, permit)
+            // The shared transport paces and gates microphone packets itself (send_microphone_opus).
+            && c.send_microphone_opus(payload, timestamp as u32).is_ok()
     }) as jboolean
 }
 #[unsafe(no_mangle)]
@@ -245,6 +247,7 @@ fn run(
         return Ok(());
     }
     context.nvst_video = Some(prepared.handoff.clone());
+    let presentation_fps = nvst_rtsp::negotiated_fps(&context).clamp(1, 360) as u32;
     let config =
         parse_nvst_video_handoff(&serde_json::to_value(context).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?
@@ -263,7 +266,6 @@ fn run(
         )
         .map_err(|e| e.to_string())?;
     }
-    feedback.set_application_ready(false);
     *state.feedback.lock().unwrap() = Some(feedback.clone());
     prepared.announce().map_err(|e| e.message)?;
     let (socket, rtc, video_socket) = bundle.into_parts();
@@ -293,15 +295,22 @@ fn run(
     })?;
     let (sender, media) = mpsc::sync_channel(8);
     let (events_sender, events) = mpsc::channel();
+    // The shared transport delivers video and Opus audio on one consumer; split them so a stalled
+    // video decoder never silences audio (see demux.rs).
+    let (bundle_sender, bundle_media) = mpsc::sync_channel::<EncodedMediaFrame>(16);
+    let overflow_feedback = feedback.clone();
+    demux::spawn(bundle_media, sender.clone(), audio_worker.consumer(), move || {
+        overflow_feedback.request_keyframe();
+    })
+    .map_err(|e| e.to_string())?;
     let transport = spawn_nvst_udp_receiver_with_socket(
         config.clone(),
-        NvstMediaConsumers {
-            video: sender.clone(),
-            audio: audio_worker.consumer(),
-        },
+        bundle_sender,
         events_sender.clone(),
         Some(socket),
         Some(rtc),
+        Arc::new(opennow_streamer_hid::runtime::HidRuntime::new()),
+        None,
     )
     .map_err(|e| e.to_string())?;
     *state.control.lock().unwrap() = Some(transport.control());
@@ -350,35 +359,15 @@ fn run(
         }, Duration::from_secs(8)).map_err(|e| format!("{}: {}", e.code, e.message))?;
     }
     let _rtsp = prepared.finish().map_err(|e| e.message)?;
-    feedback.set_application_ready(true);
+    feedback.activate_presentation(1, presentation_fps, false, false);
     event(env, callback, "connected", "NVST encrypted UDP").map_err(|e| e.to_string())?;
     let mut last_stats = Instant::now();
-    let mut round_trip_ms = None;
-    let mut duplicate_stun_responses = 0;
+    // The shared transport no longer reports duplicate STUN responses; keep the field at 0.
+    let duplicate_stun_responses = 0;
     while !state.stopped.load(Ordering::Acquire) {
         audio_worker.check()?;
         for notification in pending_events.drain(..).chain(events.try_iter()).take(128) {
             match notification {
-                NvstReceiveEvent::RoundTripTime {
-                    rtt,
-                    duplicate_responses,
-                } => {
-                    round_trip_ms = rtt.map(|value| value.as_secs_f64() * 1000.0);
-                    duplicate_stun_responses = duplicate_responses;
-                }
-                NvstReceiveEvent::ServerInput(bytes) => {
-                    env.with_local_frame(4, |env| -> jni::errors::Result<()> {
-                        let data = env.byte_array_from_slice(&bytes)?;
-                        env.call_method(
-                            callback,
-                            "onNativeInput",
-                            "([B)V",
-                            &[JValue::Object(&data)],
-                        )?;
-                        Ok(())
-                    })
-                    .map_err(|e| e.to_string())?;
-                }
                 NvstReceiveEvent::InputReady(version) => {
                     event(env, callback, "input-ready", &version.to_string())
                         .map_err(|e| e.to_string())?;
@@ -393,12 +382,25 @@ fn run(
                 _ => {}
             }
         }
+        // The shared transport parses ServerControl rumble itself; hand it to Kotlin in the same
+        // record format NvstHaptics.parse already understands (type 0x010b, 10-byte payload).
+        let (rumbles, _) = feedback.haptics.take();
+        for rumble in rumbles.into_iter().flatten() {
+            let bytes = rumble_record(rumble.controller_id, rumble.low_frequency, rumble.high_frequency);
+            env.with_local_frame(4, |env| -> jni::errors::Result<()> {
+                let data = env.byte_array_from_slice(&bytes)?;
+                env.call_method(callback, "onNativeInput", "([B)V", &[JValue::Object(&data)])?;
+                Ok(())
+            })
+            .map_err(|e| e.to_string())?;
+        }
         match media.recv_timeout(Duration::from_millis(10)) {
             Ok(frame) => {
                 let accepted = deliver_frame(env, callback, &frame)?;
+                let delivered_at = Instant::now();
                 if let Some(index) = frame.frame_index {
                     if accepted {
-                        feedback.publish_accepted_frame(index, frame.payload.len() as u32);
+                        feedback.publish_accepted_frame(index, frame.payload.len() as u32, delivered_at);
                     } else {
                         feedback.retire_undelivered_frame(index);
                         feedback.request_keyframe();
@@ -411,6 +413,7 @@ fn run(
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
         if last_stats.elapsed() >= Duration::from_secs(1) {
+            let round_trip_ms = feedback.ping_ms(Instant::now());
             let metrics = feedback
                 .network_metrics()
                 .map(|(jitter, loss)| format!("{jitter},{loss}"))
@@ -448,4 +451,32 @@ pub extern "system" fn Java_com_opencloudgaming_opennow_NvstBridge_run(
         }
     }
     attachments().lock().unwrap().remove(&id);
+}
+
+/// ServerControl rumble record (little-endian): type 0x010b, length 10, reserved u32, controller
+/// u16, strong (low-frequency) motor u16, weak (high-frequency) motor u16.
+fn rumble_record(controller: u8, low_frequency: u16, high_frequency: u16) -> [u8; 14] {
+    let mut out = [0u8; 14];
+    out[0..2].copy_from_slice(&0x010b_u16.to_le_bytes());
+    out[2..4].copy_from_slice(&10_u16.to_le_bytes());
+    out[8..10].copy_from_slice(&u16::from(controller).to_le_bytes());
+    out[10..12].copy_from_slice(&low_frequency.to_le_bytes());
+    out[12..14].copy_from_slice(&high_frequency.to_le_bytes());
+    out
+}
+
+#[cfg(test)]
+mod rumble_tests {
+    use super::rumble_record;
+
+    #[test]
+    fn rumble_record_matches_kotlin_server_control_layout() {
+        let r = rumble_record(2, 0x1234, 0xabcd);
+        assert_eq!(&r[0..4], &[0x0b, 0x01, 10, 0]);
+        assert_eq!(&r[4..8], &[0, 0, 0, 0]);
+        assert_eq!(u16::from_le_bytes([r[8], r[9]]), 2);
+        // NvstHaptics.parse: strong = word(start + 6), weak = word(start + 8).
+        assert_eq!(u16::from_le_bytes([r[10], r[11]]), 0x1234);
+        assert_eq!(u16::from_le_bytes([r[12], r[13]]), 0xabcd);
+    }
 }

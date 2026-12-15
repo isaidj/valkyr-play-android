@@ -220,23 +220,8 @@ val packageChangelog = tasks.register<Copy>("packageChangelog") {
 android.sourceSets.getByName("main").assets.directories.add(changelogAssets.get().asFile.absolutePath)
 tasks.named("preBuild").configure { dependsOn(packageChangelog) }
 
-val nvstJniOutput = layout.buildDirectory.dir("generated/nvstJniLibs")
-val buildNvst = tasks.register<Exec>("buildNvst") {
-    inputs.files(fileTree(rootProject.file("nvst")) { exclude("target/**") })
-    inputs.file(rootProject.file("scripts/build_nvst.py"))
-    outputs.dir(nvstJniOutput)
-    val ndkDirectory = androidComponents.sdkComponents.ndkDirectory
-    commandLine(
-        if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3",
-        rootProject.file("scripts/build_nvst.py").absolutePath,
-        ndkDirectory.get().asFile.absolutePath,
-        nvstJniOutput.get().asFile.absolutePath,
-    )
-}
-android.sourceSets.getByName("main").jniLibs.directories.add(nvstJniOutput.get().asFile.absolutePath)
-tasks.named("preBuild").configure { dependsOn(buildNvst) }
 
-// Valkyr Play Rust engine (beta): shared desktop crates behind JNI. See android/engine.
+// Valkyr Play native engine: NVST and Valkyr Duo on the crates shared with desktop. See android/engine.
 val engineJniOutput = layout.buildDirectory.dir("generated/engineJniLibs")
 val buildEngine = tasks.register<Exec>("buildEngine") {
     inputs.files(fileTree(rootProject.file("engine")) { exclude("target/**") })

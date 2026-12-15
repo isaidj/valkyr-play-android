@@ -100,6 +100,7 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             unzip -l "$APK" "lib/$abi/libopennow_engine.so" > /dev/null || { echo "::error::APK is missing lib/$abi/libopennow_engine.so"; exit 1; }
           done
+          if unzip -l "$APK" | grep -q "libopennow_nvst.so"; then echo "::error::APK still ships the retired libopennow_nvst.so"; exit 1; fi
           VERSION_NAME=$(echo "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
           VERSION_CODE=$(echo "$BADGING" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
           SHORT_VER="${VERSION_NAME%%-*}"
