@@ -818,6 +818,7 @@ private fun OpenNowAppContent(
                                 musicControl = musicControl,
                                 onMicrophoneCaptureActiveChange = onMicrophoneCaptureActiveChange,
                             )
+                            state.settings.browseWithoutAccount -> ValkyrLocalModeScreen(state, viewModel)
                             else -> LoginScreen(state, viewModel)
                         }
                     }

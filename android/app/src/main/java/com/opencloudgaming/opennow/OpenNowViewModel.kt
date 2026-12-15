@@ -1193,6 +1193,16 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** Valkyr Play: browse without signing in; remembered until the user chooses to sign in. */
+    fun enterLocalMode() {
+        cancelLogin()
+        updateSettings(state.value.settings.copy(browseWithoutAccount = true))
+    }
+
+    fun leaveLocalModeToSignIn() {
+        updateSettings(state.value.settings.copy(browseWithoutAccount = false))
+    }
+
     fun updateValkyrDuoPreferences(relayUrl: String, nickname: String) {
         val current = _state.value.settings
         val trimmedRelay = relayUrl.trim()

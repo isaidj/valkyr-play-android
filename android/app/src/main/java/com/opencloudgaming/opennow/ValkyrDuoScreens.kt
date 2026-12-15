@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -237,6 +238,14 @@ internal fun ValkyrDuoGuestScreen(
     var physRx by remember { mutableIntStateOf(0) }
     var physRy by remember { mutableIntStateOf(0) }
 
+    // Leaving by accident must be easy to undo: ask before leaving, remember the last room and
+    // retry automatically when the connection drops without the guest choosing to leave.
+    var confirmExit by remember { mutableStateOf(false) }
+    var userLeft by remember { mutableStateOf(false) }
+    var reconnecting by remember { mutableStateOf(false) }
+    var wasConnected by remember { mutableStateOf(false) }
+    var lastSession by remember(context) { mutableStateOf(LastDuoSessionStore.load(context)) }
+
     fun attemptJoin(rawInput: String) {
         localHint = ""
         val parsed = ValkyrDuoProtocol.parseInviteOrCode(rawInput, relayUrlInput)
@@ -259,6 +268,48 @@ internal fun ValkyrDuoGuestScreen(
             nickname = nicknameInput.trim().ifBlank { "Invitado" },
             controllerOnly = controllerOnly,
         )
+    }
+
+    fun leaveSession() {
+        userLeft = true
+        reconnecting = false
+        confirmExit = false
+        client.disconnect()
+    }
+
+    fun rejoin(session: LastDuoSession) {
+        relayUrlInput = session.relayUrl
+        userLeft = false
+        attemptJoin(session.roomCode)
+    }
+
+    // Remember the room once we are in it.
+    LaunchedEffect(state.connected, state.duo.hostName) {
+        if (state.connected && state.roomCode.isNotBlank() && state.relayBaseUrl.isNotBlank()) {
+            val saved = LastDuoSession(state.roomCode, state.relayBaseUrl, state.duo.hostName, System.currentTimeMillis())
+            LastDuoSessionStore.save(context, saved)
+            lastSession = saved
+            userLeft = false
+            reconnecting = false
+        }
+    }
+
+    // The connection dropped and the guest did not leave: try to get back in for ~30 s.
+    LaunchedEffect(state.connected) {
+        if (state.connected) {
+            wasConnected = true
+            return@LaunchedEffect
+        }
+        val session = lastSession
+        if (!wasConnected || userLeft || session == null) return@LaunchedEffect
+        wasConnected = false
+        reconnecting = true
+        for (attempt in 1..DUO_RECONNECT_ATTEMPTS) {
+            if (userLeft || client.state.value.connected) break
+            if (!client.state.value.connecting) rejoin(session)
+            delay(DUO_RECONNECT_INTERVAL_MS)
+        }
+        reconnecting = false
     }
 
     // Auto-join if opened from a deep link or full invite URL
@@ -327,11 +378,32 @@ internal fun ValkyrDuoGuestScreen(
     }
 
     BackHandler {
-        if (state.connected || state.connecting) {
-            client.disconnect()
-        } else {
-            onExit()
+        when {
+            confirmExit -> confirmExit = false
+            state.connected -> confirmExit = true
+            state.connecting || reconnecting -> leaveSession()
+            else -> onExit()
         }
+    }
+
+    if (confirmExit) {
+        AlertDialog(
+            onDismissRequest = { confirmExit = false },
+            containerColor = Color(0xFF161B2E),
+            title = { Text("¿Salir de la partida?", color = Color.White, fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Text(
+                    "Podrás volver a entrar con «Reconectar» mientras la sala siga abierta.",
+                    color = Color(0xFFB8C0D6),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = ::leaveSession) { Text("Salir", color = Color(0xFFFF6B8B), fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmExit = false }) { Text("Seguir jugando", color = Color.White) }
+            },
+        )
     }
 
     if (!state.connected && !state.connecting) {
@@ -407,6 +479,46 @@ internal fun ValkyrDuoGuestScreen(
                                 contentDescription = "Cerrar",
                                 tint = Color(0xFF98A2BD),
                             )
+                        }
+                    }
+
+                    // Back to the last room (or retrying it after a drop)
+                    val resume = lastSession?.takeIf { it.isFresh(System.currentTimeMillis()) }
+                    if (reconnecting && resume != null) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFF1D2540), RoundedCornerShape(16.dp))
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                "Reconectando con ${resume.hostName.ifBlank { "el anfitrión" }}…",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = ::leaveSession) { Text("Cancelar", color = Color(0xFFB8C0D6)) }
+                        }
+                    } else if (resume != null) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFF1D2540), RoundedCornerShape(16.dp))
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Tu última partida", color = Color(0xFF98A2BD), fontSize = 12.sp)
+                                Text(
+                                    "Sala de ${resume.hostName.ifBlank { "tu anfitrión" }} · ${resume.roomCode}",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Button(onClick = { rejoin(resume) }) { Text("Reconectar", fontWeight = FontWeight.Bold) }
                         }
                     }
 
@@ -899,7 +1011,7 @@ internal fun ValkyrDuoGuestScreen(
                     icon = Icons.Rounded.Close,
                     bg = ValkyrCrimson.copy(alpha = 0.32f),
                     border = ValkyrCrimson.copy(alpha = 0.6f),
-                    onClick = { client.disconnect() },
+                    onClick = { confirmExit = true },
                 )
             }
         }

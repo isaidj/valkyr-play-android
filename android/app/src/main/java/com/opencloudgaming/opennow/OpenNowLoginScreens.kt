@@ -264,6 +264,11 @@ internal fun LoginScreen(state: OpenNowUiState, viewModel: OpenNowViewModel) {
                         Spacer(Modifier.width(8.dp))
                         Text("Unirse a Valkyr Duo", fontWeight = FontWeight.SemiBold)
                     }
+                    if (!tvLogin) {
+                        TextButton(onClick = viewModel::enterLocalMode) {
+                            Text("Explorar sin iniciar sesión  →", color = Color.White.copy(alpha = 0.72f))
+                        }
+                    }
                     if (tvLogin) {
                         TvPhonePairingPanel(state = state, viewModel = viewModel)
                     }

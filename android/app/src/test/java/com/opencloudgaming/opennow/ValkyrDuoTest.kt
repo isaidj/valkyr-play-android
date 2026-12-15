@@ -188,4 +188,15 @@ class ValkyrDuoTest {
         assertEquals(0.77f, decodedPing.y, 0.001f)
         assertEquals("Mira allá", decodedPing.label)
     }
+
+    @Test
+    fun lastDuoSessionIsReconnectableOnlyWhileFresh() {
+        val saved = LastDuoSession("K7M2P9", "https://relay.example", "Isai", savedAtMs = 1_000L)
+        assertTrue(saved.isFresh(1_000L + 60_000L))
+        assertTrue(saved.isFresh(1_000L + LastDuoSession.MAX_AGE_MS))
+        assertFalse(saved.isFresh(1_000L + LastDuoSession.MAX_AGE_MS + 1))
+        assertFalse("a clock that went backwards must not resurrect a session", saved.isFresh(0L))
+        assertFalse(saved.copy(relayUrl = "").isFresh(2_000L))
+        assertFalse(saved.copy(roomCode = "").isFresh(2_000L))
+    }
 }

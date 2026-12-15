@@ -788,6 +788,8 @@ data class AppSettings(
     val autoCheckForUpdates: Boolean = true,
     val valkyrDuoRelayUrl: String = "",
     val valkyrDuoNickname: String = "",
+    /** Valkyr Play: open the app without a GeForce NOW session (settings, updates, Duo guest). */
+    val browseWithoutAccount: Boolean = false,
     val allowEscapeToExitFullscreen: Boolean = false,
     val nativeLowLatencyDecoder: Boolean = false,
     /** Playback route for new streams; false uses Android's standard media output path. */
