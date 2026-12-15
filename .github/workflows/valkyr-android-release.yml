@@ -78,6 +78,9 @@ jobs:
         working-directory: android/engine
         run: cargo test --locked
 
+      - name: Input encoder equivalence (recorded Kotlin vs Rust)
+        run: cargo test --locked --manifest-path rust/units/input-encoder/replay/Cargo.toml
+
       - name: Build signed Release APK
         working-directory: android
         env:

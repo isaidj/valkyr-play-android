@@ -1,0 +1,15 @@
+[workspace]
+
+[package]
+name = "input-encoder-replay"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde_json = "1"
+opennow-duo = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "57dd1000355d1e8e1a124e5be1f102c872fc5035" }
+opennow-media-types = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "57dd1000355d1e8e1a124e5be1f102c872fc5035" }
+
+[patch.crates-io]
+str0m = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "57dd1000355d1e8e1a124e5be1f102c872fc5035" }
