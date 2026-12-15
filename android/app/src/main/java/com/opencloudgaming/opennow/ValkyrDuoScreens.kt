@@ -212,7 +212,10 @@ internal fun ValkyrDuoGuestScreen(
     val state by client.state.collectAsState()
 
     var codeOrLinkInput by remember(initialCodeOrLink) { mutableStateOf(initialCodeOrLink) }
-    var relayUrlInput by remember(defaultRelayUrl) { mutableStateOf(defaultRelayUrl) }
+    val remoteRelay by ValkyrDuoRemoteConfig.remoteRelay.collectAsState()
+    LaunchedEffect(Unit) { ValkyrDuoRemoteConfig.refresh(context) }
+    val resolvedRelay = remember(defaultRelayUrl, remoteRelay) { ValkyrDuoRemoteConfig.effectiveRelay(context, defaultRelayUrl) }
+    var relayUrlInput by remember(resolvedRelay) { mutableStateOf(resolvedRelay) }
     // The name is asked up front (it used to hide under "Opciones") so the host sees who joins.
     var nicknameInput by remember(defaultNickname) {
         mutableStateOf(defaultNickname.takeUnless { it.isBlank() || it == "Invitado" || it == "Invitada" }.orEmpty())
@@ -756,7 +759,10 @@ internal fun ValkyrDuoGuestScreen(
                                 }
                                 OutlinedTextField(
                                     value = relayUrlInput,
-                                    onValueChange = { relayUrlInput = it },
+                                    onValueChange = {
+                                        relayUrlInput = it
+                                        ValkyrDuoRemoteConfig.setManualRelay(context, it)
+                                    },
                                     label = { Text("Servidor (avanzado)") },
                                     placeholder = { Text("Se guarda automáticamente al usar un enlace") },
                                     singleLine = true,
@@ -1505,7 +1511,10 @@ internal fun ValkyrDuoHostDialog(
 ) {
     val context = LocalContext.current
     val state by hostClient.state.collectAsState()
-    var relayUrl by remember(defaultRelayUrl) { mutableStateOf(defaultRelayUrl) }
+    val remoteRelay by ValkyrDuoRemoteConfig.remoteRelay.collectAsState()
+    LaunchedEffect(Unit) { ValkyrDuoRemoteConfig.refresh(context) }
+    val resolvedRelay = remember(defaultRelayUrl, remoteRelay) { ValkyrDuoRemoteConfig.effectiveRelay(context, defaultRelayUrl) }
+    var relayUrl by remember(resolvedRelay) { mutableStateOf(resolvedRelay) }
     var hostName by remember(defaultNickname) { mutableStateOf(defaultNickname.ifBlank { "Anfitrión" }) }
     var myAvatar by remember(context) { mutableStateOf(ValkyrDuoAvatarStore.load(context)) }
     var pickingAvatar by remember { mutableStateOf(false) }
@@ -1523,7 +1532,7 @@ internal fun ValkyrDuoHostDialog(
     }
     var hostChar by remember(state.duo.hostChar) { mutableStateOf(state.duo.hostChar) }
     var guestChar by remember(state.duo.guestChar) { mutableStateOf(state.duo.guestChar) }
-    var setupExpanded by remember(defaultRelayUrl) { mutableStateOf(defaultRelayUrl.isBlank()) }
+    var setupExpanded by remember(resolvedRelay) { mutableStateOf(resolvedRelay.isBlank()) }
     var roomOptionsExpanded by remember { mutableStateOf(false) }
 
     Dialog(
@@ -1610,7 +1619,10 @@ internal fun ValkyrDuoHostDialog(
                     if (relayUrl.isBlank() || setupExpanded) {
                         OutlinedTextField(
                             value = relayUrl,
-                            onValueChange = { relayUrl = it },
+                            onValueChange = {
+                                relayUrl = it
+                                ValkyrDuoRemoteConfig.setManualRelay(context, it)
+                            },
                             label = { Text("Servidor de sala (solo la primera vez)") },
                             placeholder = { Text("https://valkyr-duo-relay.tu-cuenta.workers.dev") },
                             trailingIcon = {

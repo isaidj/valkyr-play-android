@@ -341,6 +341,8 @@ internal class ValkyrDuoGuestClient(context: Context) {
         webSocket?.send(text)
     }
 
+    private var diagJob: Job? = null
+
     /** Full pad states are superseded by the next one, so they ride the unordered input channel. */
     private fun sendInput(text: String) {
         val ic = inputChannel
@@ -471,6 +473,15 @@ internal class ValkyrDuoGuestClient(context: Context) {
 
     private fun handleSdpOffer(sdp: String) {
         cleanupPeer()
+        diagJob?.cancel()
+        diagJob = scope.launch {
+            // If video still has not shown up, report what the connection is doing.
+            for (seconds in listOf(12L, 30L)) {
+                delay(if (seconds == 12L) 12_000L else 18_000L)
+                if (_state.value.hasVideoFrame) break
+                peerConnection?.let { ValkyrDuoDiag.collect(it, "guest", "no_video_${seconds}s", send = ::sendSignal) }
+            }
+        }
         _state.update { it.copy(videoStatusMessage = "Negociando video con el anfitrión...") }
         val pcf = ensureFactory()
         val config = PeerConnection.RTCConfiguration(iceServers).apply {
@@ -530,6 +541,11 @@ internal class ValkyrDuoGuestClient(context: Context) {
 
                 override fun onSignalingChange(s: PeerConnection.SignalingState?) = Unit
                 override fun onIceConnectionChange(s: PeerConnection.IceConnectionState?) {
+                    if (s == PeerConnection.IceConnectionState.CONNECTED || s == PeerConnection.IceConnectionState.FAILED ||
+                        s == PeerConnection.IceConnectionState.DISCONNECTED
+                    ) {
+                        peerConnection?.let { ValkyrDuoDiag.collect(it, "guest", "ice_${s.name.lowercase()}", send = ::sendSignal) }
+                    }
                     when (s) {
                         PeerConnection.IceConnectionState.CHECKING -> {
                             _state.update { it.copy(videoStatusMessage = "Conectando enlace P2P (ICE)...") }
@@ -1097,8 +1113,19 @@ internal class ValkyrDuoHostClient(
         _state.update { it.copy(transportPath = "WSS") }
     }
 
+    private var hostDiagJob: Job? = null
+
     private fun startWebRtcOffer() {
         cleanupPeer()
+        hostDiagJob?.cancel()
+        hostDiagJob = scope.launch {
+            for (wait in listOf(12_000L, 18_000L)) {
+                delay(wait)
+                peerConnection?.let { pcNow ->
+                    ValkyrDuoDiag.collect(pcNow, "host", "after_offer_${wait / 1000}s") { webSocket?.send(it) }
+                }
+            }
+        }
         val pcf = ensureFactory()
         val config = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
@@ -1120,6 +1147,13 @@ internal class ValkyrDuoHostClient(
                 }
 
                 override fun onIceConnectionChange(s: PeerConnection.IceConnectionState?) {
+                    if (s == PeerConnection.IceConnectionState.CONNECTED || s == PeerConnection.IceConnectionState.FAILED ||
+                        s == PeerConnection.IceConnectionState.DISCONNECTED
+                    ) {
+                        peerConnection?.let { pcNow ->
+                            ValkyrDuoDiag.collect(pcNow, "host", "ice_${s.name.lowercase()}") { webSocket?.send(it) }
+                        }
+                    }
                     if (s == PeerConnection.IceConnectionState.CONNECTED || s == PeerConnection.IceConnectionState.COMPLETED) {
                         _state.update { it.copy(transportPath = if (dataChannel?.state() == DataChannel.State.OPEN) "P2P" else "WebRTC") }
                     }
