@@ -1,8 +1,8 @@
 {
-  "versionCode": 234,
-  "versionName": "2.8.3-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.8.3-valkyr-play/Valkyr-Play-2.8.3-Android.apk",
-  "sha256": "13d95d638b138c6e98dfc63f21841b2b05476ea4702df8a3749e46f5226f69e1",
+  "versionCode": 235,
+  "versionName": "2.8.4-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.8.4-valkyr-play/Valkyr-Play-2.8.4-Android.apk",
+  "sha256": "d42aedcacef40741ad13ee53b587ee6d5b7b7d5a53e016af9797ec6f4000287b",
   "sizeBytes": 96826294,
-  "notes": "ci(android): allow CMake 4 to configure vendored opus (CMAKE_POLICY_VERSION_MINIMUM=3.5)"
+  "notes": "feat(android): local mode, Duo reconnect and exit confirmation (v2.8.4)"
 }
