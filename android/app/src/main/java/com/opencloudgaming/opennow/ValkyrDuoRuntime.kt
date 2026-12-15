@@ -174,6 +174,8 @@ internal class ValkyrDuoGuestClient(context: Context) {
     private var bannerJob: Job? = null
     private var laserCleanupJob: Job? = null
     private var padSeq = 0
+    private var inputChannel: DataChannel? = null
+    private var inputReady = false
     private val nextPingId = AtomicLong(1L)
     private var lastSentPad = DuoGamepadSnapshot.Neutral
     private var lastPadSentMs = 0L
@@ -319,6 +321,9 @@ internal class ValkyrDuoGuestClient(context: Context) {
         remoteVideoTrack = null
         runCatching { dataChannel?.close() }
         dataChannel = null
+        runCatching { inputChannel?.close() }
+        inputChannel = null
+        inputReady = false
         runCatching { peerConnection?.close() }
         peerConnection = null
         pendingIce.clear()
@@ -328,6 +333,16 @@ internal class ValkyrDuoGuestClient(context: Context) {
 
     private fun sendSignal(text: String) {
         webSocket?.send(text)
+    }
+
+    /** Full pad states are superseded by the next one, so they ride the unordered input channel. */
+    private fun sendInput(text: String) {
+        val ic = inputChannel
+        if (inputReady && ic != null && ic.state() == DataChannel.State.OPEN) {
+            val bytes = text.toByteArray(StandardCharsets.UTF_8)
+            if (ic.send(DataChannel.Buffer(ByteBuffer.wrap(bytes), false))) return
+        }
+        sendControl(text)
     }
 
     private fun sendControl(text: String) {
@@ -343,6 +358,9 @@ internal class ValkyrDuoGuestClient(context: Context) {
 
     private fun handleIncomingMessage(obj: JsonObject) {
         when (obj["type"]?.jsonPrimitive?.contentOrNull) {
+            "host_caps" -> {
+                inputReady = obj["inputChannel"]?.jsonPrimitive?.intOrNull == 42
+            }
             "room_ready" -> {
                 iceServers = parseIceServers(obj["iceServers"] as? JsonArray)
                 val hostOnline = obj["peerConnected"]?.jsonPrimitive?.booleanOrNull == true
@@ -548,6 +566,20 @@ internal class ValkyrDuoGuestClient(context: Context) {
         ) ?: return
 
         peerConnection = pc
+        // Pre-negotiated (never announced) input channel on SCTP stream 42: unordered, no retransmits.
+        // Used only after the host confirms it with "host_caps", so older hosts keep getting input reliably.
+        inputReady = false
+        inputChannel = runCatching {
+            pc.createDataChannel(
+                "valkyr-input",
+                DataChannel.Init().apply {
+                    negotiated = true
+                    id = 42
+                    ordered = false
+                    maxRetransmits = 0
+                },
+            )
+        }.getOrNull()
         pc.setRemoteDescription(
             DuoSdpObserver(
                 onSet = {
@@ -606,7 +638,9 @@ internal class ValkyrDuoGuestClient(context: Context) {
         lastSentPad = snapshot
         lastPadSentMs = now
         padSeq += 1
-        sendControl(ValkyrDuoProtocol.encodeGamepad(snapshot, padSeq))
+        val encoded = ValkyrDuoProtocol.encodeGamepad(snapshot, padSeq)
+        // A neutral pad stays reliable so a lost "release" can never leave a button held.
+        if (snapshot.isNeutral) sendControl(encoded) else sendInput(encoded)
     }
 
     fun sendNeutralGamepadNow() {
