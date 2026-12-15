@@ -4,6 +4,7 @@
 //! Phase 1 only reports what was built; later phases add the GFN session and Duo.
 
 mod duo_frames;
+mod duo_guest;
 mod duo_host;
 mod nvst;
 
