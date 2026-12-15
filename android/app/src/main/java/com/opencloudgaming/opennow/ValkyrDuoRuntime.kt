@@ -59,6 +59,8 @@ internal data class ValkyrDuoGuestUiState(
     val roomCode: String = "",
     val relayBaseUrl: String = "",
     val nickname: String = "Invitada",
+    val avatar: String = "",
+    val hostAvatar: String = "",
     val controllerOnly: Boolean = false,
     val hasVideoFrame: Boolean = false,
     val videoStatusMessage: String = "",
@@ -82,6 +84,8 @@ internal data class ValkyrDuoHostUiState(
     val inviteUrl: String = "",
     val guestConnected: Boolean = false,
     val guestName: String = "",
+    val guestAvatar: String = "",
+    val hostAvatar: String = "",
     val transportPath: String = "WSS",
     val rttMs: Int = -1,
     val duo: DuoStateSnapshot = DuoStateSnapshot(),
@@ -204,6 +208,7 @@ internal class ValkyrDuoGuestClient(context: Context) {
         roomCode: String,
         nickname: String,
         controllerOnly: Boolean,
+        avatar: String = "",
     ) {
         disconnect()
         val cleanCode = ValkyrDuoProtocol.normalizeRoomCode(roomCode)
@@ -222,6 +227,7 @@ internal class ValkyrDuoGuestClient(context: Context) {
             roomCode = cleanCode,
             relayBaseUrl = cleanRelay,
             nickname = effectiveNick,
+            avatar = ValkyrDuoProtocol.sanitizeAvatarId(avatar),
             controllerOnly = controllerOnly,
         )
 
@@ -231,7 +237,7 @@ internal class ValkyrDuoGuestClient(context: Context) {
             object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     _state.update { it.copy(connected = true, connecting = false, errorMessage = "") }
-                    webSocket.send(ValkyrDuoProtocol.encodeHello("guest", effectiveNick, "android"))
+                    webSocket.send(ValkyrDuoProtocol.encodeHello("guest", effectiveNick, "android", avatar = _state.value.avatar))
                     startHeartbeats()
                 }
 
@@ -365,9 +371,11 @@ internal class ValkyrDuoGuestClient(context: Context) {
                 iceServers = parseIceServers(obj["iceServers"] as? JsonArray)
                 val hostOnline = obj["peerConnected"]?.jsonPrimitive?.booleanOrNull == true
                 val cachedState = (obj["state"] as? JsonObject)?.let { ValkyrDuoProtocol.decodeDuoState(it) }
+                val peerAvatar = ValkyrDuoProtocol.sanitizeAvatarId(obj["peerAvatar"]?.jsonPrimitive?.contentOrNull)
                 _state.update {
                     it.copy(
                         hostConnected = hostOnline,
+                        hostAvatar = if (hostOnline) peerAvatar else it.hostAvatar,
                         duo = cachedState ?: it.duo,
                     )
                 }
@@ -375,9 +383,11 @@ internal class ValkyrDuoGuestClient(context: Context) {
             "peer_joined" -> {
                 if (obj["role"]?.jsonPrimitive?.contentOrNull == "host") {
                     val hostName = obj["name"]?.jsonPrimitive?.contentOrNull
+                    val hostAvatar = ValkyrDuoProtocol.sanitizeAvatarId(obj["avatar"]?.jsonPrimitive?.contentOrNull)
                     _state.update {
                         it.copy(
                             hostConnected = true,
+                            hostAvatar = hostAvatar,
                             duo = if (!hostName.isNullOrBlank()) it.duo.copy(hostName = hostName) else it.duo,
                         )
                     }
@@ -740,6 +750,7 @@ internal class ValkyrDuoHostClient(
         hostChar: String = "",
         guestChar: String = "",
         allowGuestKbMouse: Boolean = false,
+        hostAvatar: String = "",
     ) {
         stop()
         val cleanRelay = relayUrl.trim()
@@ -770,6 +781,7 @@ internal class ValkyrDuoHostClient(
             connecting = true,
             roomCode = roomCode,
             inviteUrl = inviteUrl,
+            hostAvatar = ValkyrDuoProtocol.sanitizeAvatarId(hostAvatar),
             duo = initialDuo,
         )
 
@@ -779,7 +791,7 @@ internal class ValkyrDuoHostClient(
             object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     _state.update { it.copy(connecting = false, errorMessage = "") }
-                    webSocket.send(ValkyrDuoProtocol.encodeHello("host", effectiveHost, "android", gameTitle))
+                    webSocket.send(ValkyrDuoProtocol.encodeHello("host", effectiveHost, "android", gameTitle, _state.value.hostAvatar))
                     startLoops()
                 }
 
@@ -946,13 +958,13 @@ internal class ValkyrDuoHostClient(
                 val guestHere = obj["peerConnected"]?.jsonPrimitive?.booleanOrNull == true
                 if (guestHere) {
                     val gName = obj["peerName"]?.jsonPrimitive?.contentOrNull ?: "Invitado"
-                    onGuestJoined(gName)
+                    onGuestJoined(gName, obj["peerAvatar"]?.jsonPrimitive?.contentOrNull)
                 }
             }
             "peer_joined" -> {
                 if (obj["role"]?.jsonPrimitive?.contentOrNull == "guest") {
                     val gName = obj["name"]?.jsonPrimitive?.contentOrNull ?: "Invitado"
-                    onGuestJoined(gName)
+                    onGuestJoined(gName, obj["avatar"]?.jsonPrimitive?.contentOrNull)
                 }
             }
             "peer_left" -> {
@@ -1044,12 +1056,13 @@ internal class ValkyrDuoHostClient(
         }
     }
 
-    private fun onGuestJoined(name: String) {
+    private fun onGuestJoined(name: String, avatar: String?) {
         arbiter.setGuestConnected(true)
         _state.update {
             it.copy(
                 guestConnected = true,
                 guestName = name,
+                guestAvatar = ValkyrDuoProtocol.sanitizeAvatarId(avatar),
                 duo = it.duo.copy(guestName = name),
             )
         }

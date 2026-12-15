@@ -91,6 +91,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -211,9 +213,12 @@ internal fun ValkyrDuoGuestScreen(
 
     var codeOrLinkInput by remember(initialCodeOrLink) { mutableStateOf(initialCodeOrLink) }
     var relayUrlInput by remember(defaultRelayUrl) { mutableStateOf(defaultRelayUrl) }
+    // The name is asked up front (it used to hide under "Opciones") so the host sees who joins.
     var nicknameInput by remember(defaultNickname) {
-        mutableStateOf(defaultNickname.ifBlank { "Invitado" })
+        mutableStateOf(defaultNickname.takeUnless { it.isBlank() || it == "Invitado" || it == "Invitada" }.orEmpty())
     }
+    var myAvatar by remember(context) { mutableStateOf(ValkyrDuoAvatarStore.load(context)) }
+    var pickingAvatar by remember { mutableStateOf(false) }
     var controllerOnly by remember { mutableStateOf(false) }
     var optionsExpanded by remember { mutableStateOf(false) }
     var localHint by remember { mutableStateOf("") }
@@ -248,6 +253,10 @@ internal fun ValkyrDuoGuestScreen(
 
     fun attemptJoin(rawInput: String) {
         localHint = ""
+        if (nicknameInput.isBlank()) {
+            localHint = "Escribe tu nombre para que tu anfitrión sepa quién entra."
+            return
+        }
         val parsed = ValkyrDuoProtocol.parseInviteOrCode(rawInput, relayUrlInput)
         val effectiveRelay = parsed.relayBaseUrl?.trim().orEmpty().ifBlank { relayUrlInput.trim() }
         if (parsed.roomCode.isBlank()) {
@@ -267,6 +276,7 @@ internal fun ValkyrDuoGuestScreen(
             roomCode = parsed.roomCode,
             nickname = nicknameInput.trim().ifBlank { "Invitado" },
             controllerOnly = controllerOnly,
+            avatar = myAvatar,
         )
     }
 
@@ -384,6 +394,18 @@ internal fun ValkyrDuoGuestScreen(
             state.connecting || reconnecting -> leaveSession()
             else -> onExit()
         }
+    }
+
+    if (pickingAvatar) {
+        DuoAvatarPickerDialog(
+            selectedId = myAvatar,
+            onPick = { id ->
+                myAvatar = id
+                ValkyrDuoAvatarStore.save(context, id)
+                pickingAvatar = false
+            },
+            onDismiss = { pickingAvatar = false },
+        )
     }
 
     if (confirmExit) {
@@ -520,6 +542,41 @@ internal fun ValkyrDuoGuestScreen(
                             }
                             Button(onClick = { rejoin(resume) }) { Text("Reconectar", fontWeight = FontWeight.Bold) }
                         }
+                    }
+
+                    // Profile: picture + name, shown to the host when joining.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { pickingAvatar = true }
+                                .semantics { contentDescription = "Elegir tu foto de perfil" },
+                        ) {
+                            DuoAvatar(avatarId = myAvatar, fallbackName = nicknameInput, size = 58.dp)
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(ValkyrCrimson),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("✎", color = Color.White, fontSize = 10.sp)
+                            }
+                        }
+                        OutlinedTextField(
+                            value = nicknameInput,
+                            onValueChange = { nicknameInput = it.take(24) },
+                            label = { Text("Tu nombre") },
+                            placeholder = { Text("¿Cómo te llamas?") },
+                            singleLine = true,
+                            isError = localHint.startsWith("Escribe tu nombre"),
+                            modifier = Modifier.weight(1f),
+                        )
                     }
 
                     // Single Clean Code / Invite Input
@@ -682,13 +739,6 @@ internal fun ValkyrDuoGuestScreen(
                                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                OutlinedTextField(
-                                    value = nicknameInput,
-                                    onValueChange = { nicknameInput = it.take(24) },
-                                    label = { Text("Tu nombre") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -875,6 +925,15 @@ internal fun ValkyrDuoGuestScreen(
                     modifier = Modifier.padding(horizontal = 32.dp),
                 ) {
                     CircularProgressIndicator(color = ValkyrCrimson)
+                    if (state.hostConnected && state.hostAvatar.isNotEmpty()) {
+                        DuoAvatar(
+                            avatarId = state.hostAvatar,
+                            fallbackName = state.duo.hostName,
+                            size = 84.dp,
+                            ringColor = Color(0xFFD9DEEA),
+                            ringWidth = 3.dp,
+                        )
+                    }
                     Text(
                         text = if (state.hostConnected) "Recibiendo video de ${state.duo.hostName}..." else "Sala ${state.roomCode} · Esperando al anfitrión...",
                         color = Color.White,
@@ -1448,6 +1507,20 @@ internal fun ValkyrDuoHostDialog(
     val state by hostClient.state.collectAsState()
     var relayUrl by remember(defaultRelayUrl) { mutableStateOf(defaultRelayUrl) }
     var hostName by remember(defaultNickname) { mutableStateOf(defaultNickname.ifBlank { "Anfitrión" }) }
+    var myAvatar by remember(context) { mutableStateOf(ValkyrDuoAvatarStore.load(context)) }
+    var pickingAvatar by remember { mutableStateOf(false) }
+
+    if (pickingAvatar) {
+        DuoAvatarPickerDialog(
+            selectedId = myAvatar,
+            onPick = { id ->
+                myAvatar = id
+                ValkyrDuoAvatarStore.save(context, id)
+                pickingAvatar = false
+            },
+            onDismiss = { pickingAvatar = false },
+        )
+    }
     var hostChar by remember(state.duo.hostChar) { mutableStateOf(state.duo.hostChar) }
     var guestChar by remember(state.duo.guestChar) { mutableStateOf(state.duo.guestChar) }
     var setupExpanded by remember(defaultRelayUrl) { mutableStateOf(defaultRelayUrl.isBlank()) }
@@ -1481,20 +1554,29 @@ internal fun ValkyrDuoHostDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(ValkyrCrimson.copy(alpha = 0.16f))
-                                .border(1.dp, ValkyrCrimson.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Group,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp),
+                        if (state.active && state.guestConnected) {
+                            DuoAvatar(
+                                avatarId = state.guestAvatar,
+                                fallbackName = state.guestName,
+                                size = 36.dp,
+                                ringColor = ValkyrEmerald,
                             )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(ValkyrCrimson.copy(alpha = 0.16f))
+                                    .border(1.dp, ValkyrCrimson.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Group,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                         Column {
                             Text("Valkyr Duo", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
@@ -1546,13 +1628,6 @@ internal fun ValkyrDuoHostDialog(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        OutlinedTextField(
-                            value = hostName,
-                            onValueChange = { hostName = it.take(24) },
-                            label = { Text("Tu nombre") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                     } else {
                         Row(
                             modifier = Modifier
@@ -1568,6 +1643,28 @@ internal fun ValkyrDuoHostDialog(
                             Text("Editar", color = Color(0xFF98A2BD), fontSize = 12.sp)
                         }
                     }
+                    // Who the guest will see: own picture and name.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { pickingAvatar = true }
+                                .semantics { contentDescription = "Elegir tu foto de perfil" },
+                        ) {
+                            DuoAvatar(avatarId = myAvatar, fallbackName = hostName, size = 52.dp)
+                        }
+                        OutlinedTextField(
+                            value = hostName,
+                            onValueChange = { hostName = it.take(24) },
+                            label = { Text("Tu nombre (lo verá tu invitado)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     Button(
                         onClick = {
                             onSavePreferences(relayUrl.trim(), hostName.trim())
@@ -1577,6 +1674,7 @@ internal fun ValkyrDuoHostDialog(
                                 gameTitle = gameTitle,
                                 hostChar = hostChar,
                                 guestChar = guestChar,
+                                hostAvatar = myAvatar,
                             )
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = ValkyrCrimson),

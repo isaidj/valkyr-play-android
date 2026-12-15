@@ -214,11 +214,25 @@ internal object ValkyrDuoProtocol {
         json.parseToJsonElement(text) as? JsonObject
     }.getOrNull()
 
-    fun encodeHello(role: String, name: String, platform: String = "android", game: String = ""): String =
+    /** Avatar ids are the wire protocol shared by every client: short, lowercase `[a-z0-9-]`. */
+    fun sanitizeAvatarId(raw: String?): String {
+        val id = raw?.trim().orEmpty()
+        return if (id.isNotEmpty() && id.length <= 32 && id.all { it in 'a'..'z' || it in '0'..'9' || it == '-' }) id else ""
+    }
+
+    fun encodeHello(
+        role: String,
+        name: String,
+        platform: String = "android",
+        game: String = "",
+        avatar: String = "",
+    ): String =
         buildJsonObject {
             put("type", "hello")
             put("role", role)
             put("name", name.trim().take(28).ifBlank { if (role == "host") "Anfitrión" else "Invitado" })
+            val cleanAvatar = sanitizeAvatarId(avatar)
+            if (cleanAvatar.isNotEmpty()) put("avatar", cleanAvatar)
             put("platform", platform)
             if (game.isNotBlank()) put("game", game.trim().take(48))
         }.toString()

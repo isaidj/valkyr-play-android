@@ -199,4 +199,23 @@ class ValkyrDuoTest {
         assertFalse(saved.copy(relayUrl = "").isFresh(2_000L))
         assertFalse(saved.copy(roomCode = "").isFresh(2_000L))
     }
+
+    @Test
+    fun avatarIdsAreSanitizedAndSentInHello() {
+        assertEquals("zorro-2", ValkyrDuoProtocol.sanitizeAvatarId(" zorro-2 "))
+        assertEquals("", ValkyrDuoProtocol.sanitizeAvatarId("Zorro"))
+        assertEquals("", ValkyrDuoProtocol.sanitizeAvatarId("<img>"))
+        assertEquals("", ValkyrDuoProtocol.sanitizeAvatarId("a".repeat(33)))
+        assertEquals("", ValkyrDuoProtocol.sanitizeAvatarId(null))
+        val hello = ValkyrDuoProtocol.parseJsonObject(
+            ValkyrDuoProtocol.encodeHello("guest", "Mishu", avatar = "mago-2"),
+        )!!
+        assertEquals("\"mago-2\"", hello["avatar"].toString())
+        val noAvatar = ValkyrDuoProtocol.parseJsonObject(
+            ValkyrDuoProtocol.encodeHello("guest", "Mishu", avatar = "BAD"),
+        )!!
+        assertNull(noAvatar["avatar"])
+        assertTrue(ValkyrDuoAvatars.ids.size >= 40)
+        assertTrue(ValkyrDuoAvatars.ids.all { ValkyrDuoProtocol.sanitizeAvatarId(it) == it })
+    }
 }
