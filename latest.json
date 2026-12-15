@@ -1,8 +1,8 @@
 {
-  "versionCode": 235,
-  "versionName": "2.8.4-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.8.4-valkyr-play/Valkyr-Play-2.8.4-Android.apk",
-  "sha256": "d42aedcacef40741ad13ee53b587ee6d5b7b7d5a53e016af9797ec6f4000287b",
-  "sizeBytes": 96826294,
-  "notes": "feat(android): local mode, Duo reconnect and exit confirmation (v2.8.4)"
+  "versionCode": 236,
+  "versionName": "2.8.5-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.8.5-valkyr-play/Valkyr-Play-2.8.5-Android.apk",
+  "sha256": "f97886d3c916094cbe6341ff29a8320579906e963ad84118db964b47e06aff02",
+  "sizeBytes": 97040055,
+  "notes": "Valkyr Duo Android: foto de perfil y nombre al unirse (2.8.5)"
 }
