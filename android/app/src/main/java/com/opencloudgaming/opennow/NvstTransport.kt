@@ -40,14 +40,36 @@ internal fun SessionInfo.nvstTransportOptInError(settings: StreamSettings): Stri
         "This cloud session requires NVST, but NVST is disabled. Start a new session with Website client mode, or explicitly enable NVST in Settings. The cloud session is retained."
     } else null
 
-internal const val NVST_OPT_IN_VERSION = 1
+internal const val NVST_OPT_IN_VERSION = 2
 
-/** Disable the 1.6.3 automatic opt-in once. Later explicit choices survive restarts. */
-internal fun AppSettings.withCurrentNvstOptInDefault(): AppSettings =
-    if (nvstOptInVersion >= NVST_OPT_IN_VERSION) this else copy(
-        stream = stream.copy(experimentalNvst = false),
-        nvstOptInVersion = NVST_OPT_IN_VERSION,
-    )
+/**
+ * v1: disable the 1.6.3 automatic opt-in once; later explicit choices survive restarts.
+ * v2 (2.10.0): NVST is the Rust engine's transport, so an explicit NVST opt-in becomes the Rust engine.
+ * Afterwards the engine choice is the source of truth and [experimentalNvst] just mirrors it.
+ */
+internal fun AppSettings.withCurrentNvstOptInDefault(): AppSettings {
+    var migrated = this
+    if (migrated.nvstOptInVersion < 1) {
+        migrated = migrated.copy(stream = migrated.stream.copy(experimentalNvst = false), nvstOptInVersion = 1)
+    }
+    if (migrated.nvstOptInVersion < 2) {
+        val engine = if (migrated.stream.experimentalNvst) StreamEngine.Rust else migrated.stream.engine
+        migrated = migrated.copy(stream = migrated.stream.withEngine(engine), nvstOptInVersion = 2)
+    }
+    return migrated.copy(stream = migrated.stream.withEngine(migrated.stream.engine))
+}
+
+/** Selecting an engine also selects its GFN transport: Rust = NVST, Classic = org.webrtc. */
+internal fun StreamSettings.withEngine(engine: StreamEngine): StreamSettings =
+    copy(streamEngine = engine.wire, experimentalNvst = engine == StreamEngine.Rust)
+
+/**
+ * A phone where libopennow_engine.so failed to load must not request NVST allocations it cannot
+ * play: run this session on the classic engine. Not persisted, so an app update can fix it.
+ */
+internal fun AppSettings.withEngineAvailability(available: Boolean): AppSettings =
+    if (available || stream.engine != StreamEngine.Rust) this
+    else copy(stream = stream.copy(experimentalNvst = false))
 
 /** RTSPS is a control endpoint; it must never become the RTP/ICE peer fallback. */
 internal fun JsonObject.isRtspSessionConnection(): Boolean {

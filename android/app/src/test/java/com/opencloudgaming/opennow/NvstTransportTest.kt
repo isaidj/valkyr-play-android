@@ -103,9 +103,10 @@ class NvstTransportTest {
 
     @Test fun explicitChoicesAfterMigrationSurviveRestartAndFutureVersions() {
         for (version in listOf(NVST_OPT_IN_VERSION, NVST_OPT_IN_VERSION + 1)) {
-            for (choice in listOf(false, true)) {
+            // Since 2.10.0 the engine choice is the explicit NVST choice (Rust engine = NVST).
+            for (engine in listOf(StreamEngine.Classic, StreamEngine.Rust)) {
                 val settings = AppSettings(
-                    stream = StreamSettings(experimentalNvst = choice), nvstOptInVersion = version,
+                    stream = StreamSettings().withEngine(engine), nvstOptInVersion = version,
                 )
                 assertEquals(settings, loadSettingsWithNvstDefault(OpenNowJson.encodeToString(settings)) {
                     fail("Already migrated settings should not be rewritten")

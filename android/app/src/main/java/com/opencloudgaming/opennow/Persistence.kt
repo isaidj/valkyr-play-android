@@ -499,7 +499,7 @@ class SettingsStore(context: Context) {
         // regular writer skips the initial StateFlow value, so it cannot save these for us.
         return loadAndroidSettings(raw, BuildConfig.PLAY_STORE_RELEASE, androidTvProfile, gamingHandheld) { initialOrMigrated ->
             prefs.edit().putString(KEY_SETTINGS, OpenNowJson.encodeToString(initialOrMigrated)).apply()
-        }
+        }.withEngineAvailability(RustEngine.available)
     }
 
     fun update(transform: (AppSettings) -> AppSettings) {

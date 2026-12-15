@@ -1902,21 +1902,14 @@ private fun SettingsContent(
                     description = when {
                         !RustEngine.available -> "Rust (beta): no disponible en este dispositivo."
                         settings.stream.engine == StreamEngine.Rust ->
-                            "En esta versión solo prepara el motor nuevo; el juego sigue usando el motor clásico."
-                        else -> "Rust (beta) es el motor compartido con la app de escritorio. Permitirá Valkyr Duo sin recodificar."
+                            "Usa NVST, el protocolo nativo de NVIDIA, con el motor del escritorio. Si el servidor solo acepta WebRTC, se usa el motor clásico."
+                        else -> "Rust (beta) es el motor compartido con la app de escritorio (NVST). Permitirá Valkyr Duo sin recodificar."
                     },
                 ) { choice ->
                     val engine = StreamEngine.fromWire(choice)
                     if (engine == StreamEngine.Classic || RustEngine.available) {
-                        viewModel.updateStreamSettings { s -> s.copy(streamEngine = engine.wire) }
+                        viewModel.updateStreamSettings { s -> s.withEngine(engine) }
                     }
-                }
-                SettingSwitch(
-                    label = "NVST Transport",
-                    checked = settings.stream.experimentalNvst,
-                    description = "Try native NVST streaming for new sessions. Off by default while compatibility and stability issues are investigated.",
-                ) {
-                    viewModel.updateStreamSettings { s -> s.copy(experimentalNvst = it) }
                 }
                 ChoiceMenuRow(
                     label = stringResource(R.string.settings_dynamic_network_adjustment),
