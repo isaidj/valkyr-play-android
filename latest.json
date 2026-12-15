@@ -1,8 +1,8 @@
 {
-  "versionCode": 238,
-  "versionName": "2.9.0-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.9.0-valkyr-play/Valkyr-Play-2.9.0-Android.apk",
-  "sha256": "10762743adc2a9edd1f053f324b5e03d5c5130c448db22b5a5fa51b9d3bb6418",
-  "sizeBytes": 98957848,
-  "notes": "Valkyr Play Android 2.9.0: base del motor Rust (beta)"
+  "versionCode": 239,
+  "versionName": "2.10.0-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.10.0-valkyr-play/Valkyr-Play-2.10.0-Android.apk",
+  "sha256": "652b63ef9c8cffca7815019276ca3bcea106b7d61dba3d9e8dd736c41802350f",
+  "sizeBytes": 98559127,
+  "notes": "Valkyr Play Android 2.10.0: Motor Rust (beta) juega por NVST"
 }
