@@ -1,8 +1,8 @@
 {
-  "versionCode": 248,
-  "versionName": "2.12.7-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.7-valkyr-play/Valkyr-Play-2.12.7-Android.apk",
-  "sha256": "707fcadae57370231a2eb83272beafa018ede36a2ee27106bb334b7a82742aac",
-  "sizeBytes": 105508387,
-  "notes": "Correr con el stick en perfiles de mando; Valheim \u00b7 Mando para dos pulgares"
+  "versionCode": 249,
+  "versionName": "2.12.8-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.8-valkyr-play/Valkyr-Play-2.12.8-Android.apk",
+  "sha256": "4c0a0b4932ed24c7a4ee40d96ef2b37a2523bfa2dfcf912f8e97950091b9250d",
+  "sizeBytes": 105529731,
+  "notes": "Layout abanico, cruceta radial y correr bloqueado en cualquier direcci\u00f3n"
 }

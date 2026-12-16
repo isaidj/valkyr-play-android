@@ -299,6 +299,7 @@
                             "joystickDeadZone": 0.05,
                             "wasdAutoSprint": false,
                             "gamepadStickSprint": "None",
+                            "gamepadLayout": "Standard",
                             "cameraDragHoldsRightMouse": false,
                             "gyroscopeEnabled": false,
                             "gyroscopeOnlyWhileAiming": false,
@@ -689,7 +690,7 @@
                 },
                 {
                     "id": "valheim_gamepad",
-                    "revision": 4,
+                    "revision": 5,
                     "preset": {
                         "format": "opennow-touch",
                         "version": 1,
@@ -745,8 +746,8 @@
                                     "relativePosition": null
                                 }
                             ],
-                            "opacity": 0.78,
-                            "buttonBackgroundOpacity": 0.66,
+                            "opacity": 0.8,
+                            "buttonBackgroundOpacity": 0.3,
                             "scale": 1.0,
                             "buttonScale": 1.102468,
                             "stickScale": 1.0,
@@ -790,6 +791,7 @@
                             "joystickDeadZone": 0.05,
                             "wasdAutoSprint": false,
                             "gamepadStickSprint": "LeftBumper",
+                            "gamepadLayout": "ActionArc",
                             "cameraDragHoldsRightMouse": false,
                             "gyroscopeEnabled": false,
                             "gyroscopeOnlyWhileAiming": false,
@@ -933,65 +935,65 @@
                             },
                             "touchControllerStyle": "Frost",
                             "touchSkinTint": {
-                                "r": 204,
-                                "g": 146,
-                                "b": 62
+                                "r": 236,
+                                "g": 240,
+                                "b": 242
                             },
                             "touchButtonLabels": true,
                             "touchButtonBadgeMode": "IconAndGamepad",
                             "buttonAppearances": {
                                 "RT": {
                                     "label": "Atacar",
-                                    "icon": null,
-                                    "shape": "Trigger",
+                                    "icon": "Sword",
+                                    "shape": "Circle",
                                     "toggle": false,
-                                    "sizeScale": 1.7,
+                                    "sizeScale": 1.0,
                                     "aimOnDrag": true,
                                     "customIcon": null
                                 },
                                 "LT": {
                                     "label": "Bloquear",
-                                    "icon": null,
-                                    "shape": "Trigger",
+                                    "icon": "Shield",
+                                    "shape": "Circle",
                                     "toggle": false,
-                                    "sizeScale": 0.9,
-                                    "aimOnDrag": null,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": true,
                                     "customIcon": null
                                 },
                                 "B": {
                                     "label": "Saltar",
-                                    "icon": null,
-                                    "shape": "Theme",
+                                    "icon": "JumpUp",
+                                    "shape": "Circle",
                                     "toggle": false,
                                     "sizeScale": 1.0,
-                                    "aimOnDrag": null,
+                                    "aimOnDrag": true,
                                     "customIcon": null
                                 },
                                 "A": {
                                     "label": "Usar",
-                                    "icon": null,
-                                    "shape": "Theme",
+                                    "icon": "Interact",
+                                    "shape": "Circle",
                                     "toggle": false,
                                     "sizeScale": 1.0,
-                                    "aimOnDrag": null,
+                                    "aimOnDrag": true,
                                     "customIcon": null
                                 },
                                 "X": {
                                     "label": "Sentar",
-                                    "icon": null,
-                                    "shape": "Theme",
+                                    "icon": "Sit",
+                                    "shape": "Circle",
                                     "toggle": false,
                                     "sizeScale": 1.0,
-                                    "aimOnDrag": null,
+                                    "aimOnDrag": true,
                                     "customIcon": null
                                 },
                                 "Y": {
                                     "label": "Inv",
-                                    "icon": null,
-                                    "shape": "Theme",
+                                    "icon": "Inventory",
+                                    "shape": "Circle",
                                     "toggle": false,
                                     "sizeScale": 1.0,
-                                    "aimOnDrag": null,
+                                    "aimOnDrag": true,
                                     "customIcon": null
                                 },
                                 "LB": {
@@ -1005,17 +1007,35 @@
                                 },
                                 "RB": {
                                     "label": "Ataque 2",
-                                    "icon": null,
-                                    "shape": "Theme",
+                                    "icon": "Cleave",
+                                    "shape": "Circle",
                                     "toggle": false,
                                     "sizeScale": 1.0,
                                     "aimOnDrag": true,
                                     "customIcon": null
                                 },
+                                "RS": {
+                                    "label": "Arma",
+                                    "icon": "Sheathe",
+                                    "shape": "Circle",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": true,
+                                    "customIcon": null
+                                },
+                                "LS": {
+                                    "label": "Sigilo",
+                                    "icon": "Sneak",
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
                                 "◀": {
                                     "label": "Mapa",
-                                    "icon": null,
-                                    "shape": "Theme",
+                                    "icon": "Map",
+                                    "shape": "Rounded",
                                     "toggle": false,
                                     "sizeScale": 1.0,
                                     "aimOnDrag": null,
@@ -1023,8 +1043,8 @@
                                 },
                                 "▶": {
                                     "label": "Menú",
-                                    "icon": null,
-                                    "shape": "Theme",
+                                    "icon": "Menu",
+                                    "shape": "Rounded",
                                     "toggle": false,
                                     "sizeScale": 1.0,
                                     "aimOnDrag": null,
@@ -1032,8 +1052,17 @@
                                 },
                                 "extra1": {
                                     "label": "Esquivar",
+                                    "icon": "Dodge",
+                                    "shape": "Circle",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": true,
+                                    "customIcon": null
+                                },
+                                "radial_dpad": {
+                                    "label": "",
                                     "icon": null,
-                                    "shape": "Diamond",
+                                    "shape": "Circle",
                                     "toggle": false,
                                     "sizeScale": 1.0,
                                     "aimOnDrag": null,
@@ -1059,7 +1088,7 @@
                                 },
                                 "extra4": {
                                     "label": "Arma",
-                                    "icon": null,
+                                    "icon": "Sheathe",
                                     "shape": "Rounded",
                                     "toggle": false,
                                     "sizeScale": 1.0,
@@ -1068,7 +1097,7 @@
                                 },
                                 "extra5": {
                                     "label": "Sigilo",
-                                    "icon": null,
+                                    "icon": "Sneak",
                                     "shape": "Circle",
                                     "toggle": false,
                                     "sizeScale": 1.0,
@@ -1095,7 +1124,7 @@
                                 },
                                 "extra8": {
                                     "label": "Bloquear",
-                                    "icon": null,
+                                    "icon": "Shield",
                                     "shape": "Circle",
                                     "toggle": false,
                                     "sizeScale": 1.2,
