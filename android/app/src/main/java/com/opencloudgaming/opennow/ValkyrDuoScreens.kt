@@ -1142,7 +1142,7 @@ private fun DuoGuestStatsPanel(
     ) {
         Text("Estadísticas Duo", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
         if (stats == null) {
-            Text("Sin datos (solo con el motor Rust).", color = Color(0xFF98A2BD), fontSize = 11.sp)
+            Text("Sin datos (solo con la conexión nativa NVIDIA).", color = Color(0xFF98A2BD), fontSize = 11.sp)
         } else {
             val res = if (stats.width > 0) "${stats.width}×${stats.height}" else "—"
             row("Video", "${stats.codec.ifBlank { "—" }} · $res")

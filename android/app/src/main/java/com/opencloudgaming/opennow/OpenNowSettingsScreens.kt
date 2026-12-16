@@ -1893,17 +1893,17 @@ private fun SettingsContent(
                     viewModel.updateSettings(settings.copy(androidTouch = settings.androidTouch.copy(experimentalSlideDirectClick = enabled)))
                 }
                 ChoiceMenuRow(
-                    label = "Motor de streaming",
+                    label = "Conexión con GeForce NOW",
                     options = listOf(
-                        ChoiceMenuOption(StreamEngine.Classic.wire, "Clásico"),
-                        ChoiceMenuOption(StreamEngine.Rust.wire, "Rust (beta)", enabled = RustEngine.available),
+                        ChoiceMenuOption(StreamEngine.Rust.wire, "Nativa NVIDIA (recomendada)", enabled = RustEngine.available),
+                        ChoiceMenuOption(StreamEngine.Classic.wire, "Compatibilidad (WebRTC)"),
                     ),
-                    selectedLabel = if (settings.stream.engine == StreamEngine.Rust) "Rust (beta)" else "Clásico",
+                    selectedLabel = if (settings.stream.engine == StreamEngine.Rust) "Nativa NVIDIA (recomendada)" else "Compatibilidad (WebRTC)",
                     description = when {
-                        !RustEngine.available -> "Rust (beta): no disponible en este dispositivo."
+                        !RustEngine.available -> "La conexión nativa no está disponible en este dispositivo; se usa compatibilidad (WebRTC)."
                         settings.stream.engine == StreamEngine.Rust ->
-                            "Usa NVST, el protocolo nativo de NVIDIA, con el motor del escritorio. Si el servidor solo acepta WebRTC, se usa el motor clásico."
-                        else -> "Rust (beta) es el motor compartido con la app de escritorio (NVST). Permitirá Valkyr Duo sin recodificar."
+                            "Usa NVST, el protocolo nativo de NVIDIA (el mismo de la app oficial), con el motor compartido con la app de escritorio. Funciona mejor con datos móviles y trae los arreglos y estadísticas de Valkyr Duo. Si el servidor solo acepta WebRTC, se usa compatibilidad."
+                        else -> "Usa WebRTC, como el cliente web de GeForce NOW. Úsalo solo si la conexión nativa falla. En algunas redes móviles el video no llega con este modo."
                     },
                 ) { choice ->
                     val engine = StreamEngine.fromWire(choice)

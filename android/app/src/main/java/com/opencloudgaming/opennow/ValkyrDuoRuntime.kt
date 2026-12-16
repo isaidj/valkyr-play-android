@@ -776,11 +776,11 @@ internal class ValkyrDuoGuestClient(
             nickname = nickname,
             avatar = cleanAvatar,
             controllerOnly = controllerOnly,
-            videoStatusMessage = "Motor Rust: conectando con el anfitrión...",
+            videoStatusMessage = "Conectando con el anfitrión...",
         )
         val media = RustDuoGuestMedia(eglBase, { attachedRenderer }, ::onRustEvent)
         if (!runCatching { RustDuoGuestBridge.start(media) }.getOrDefault(false)) {
-            _state.update { it.copy(connecting = false, errorMessage = "No se pudo iniciar Valkyr Duo en el motor Rust.") }
+            _state.update { it.copy(connecting = false, errorMessage = "No se pudo iniciar Valkyr Duo con la conexión nativa.") }
             return
         }
         rustMedia = media
@@ -1151,7 +1151,7 @@ internal class ValkyrDuoHostClient(
         )
         val started = runCatching { RustDuoBridge.start(this) }.getOrDefault(false)
         if (!started) {
-            _state.update { it.copy(active = false, connecting = false, errorMessage = "No se pudo iniciar Valkyr Duo en el motor Rust.") }
+            _state.update { it.copy(active = false, connecting = false, errorMessage = "No se pudo iniciar Valkyr Duo con la conexión nativa.") }
             return
         }
         rustActive = true
