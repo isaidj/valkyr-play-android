@@ -950,7 +950,7 @@ dependencies = [
 [[package]]
 name = "opennow-duo"
 version = "0.2.0"
-source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=a4a1785eb03c2bdabd7b318abff4e7758fbd5abc#a4a1785eb03c2bdabd7b318abff4e7758fbd5abc"
+source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=31dcb69526418426c1d3696d5b6138567e55a08a#31dcb69526418426c1d3696d5b6138567e55a08a"
 dependencies = [
  "getrandom 0.3.4",
  "opennow-media-types",
@@ -964,7 +964,7 @@ dependencies = [
 [[package]]
 name = "opennow-media-types"
 version = "0.2.0"
-source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=a4a1785eb03c2bdabd7b318abff4e7758fbd5abc#a4a1785eb03c2bdabd7b318abff4e7758fbd5abc"
+source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=31dcb69526418426c1d3696d5b6138567e55a08a#31dcb69526418426c1d3696d5b6138567e55a08a"
 dependencies = [
  "opennow-streamer-protocol",
 ]
@@ -972,12 +972,12 @@ dependencies = [
 [[package]]
 name = "opennow-streamer-hid"
 version = "0.2.0"
-source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=a4a1785eb03c2bdabd7b318abff4e7758fbd5abc#a4a1785eb03c2bdabd7b318abff4e7758fbd5abc"
+source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=31dcb69526418426c1d3696d5b6138567e55a08a#31dcb69526418426c1d3696d5b6138567e55a08a"
 
 [[package]]
 name = "opennow-streamer-protocol"
 version = "0.2.0"
-source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=a4a1785eb03c2bdabd7b318abff4e7758fbd5abc#a4a1785eb03c2bdabd7b318abff4e7758fbd5abc"
+source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=31dcb69526418426c1d3696d5b6138567e55a08a#31dcb69526418426c1d3696d5b6138567e55a08a"
 dependencies = [
  "serde",
  "serde_json",
@@ -986,7 +986,7 @@ dependencies = [
 [[package]]
 name = "opennow-streamer-transport"
 version = "0.2.0"
-source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=a4a1785eb03c2bdabd7b318abff4e7758fbd5abc#a4a1785eb03c2bdabd7b318abff4e7758fbd5abc"
+source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=31dcb69526418426c1d3696d5b6138567e55a08a#31dcb69526418426c1d3696d5b6138567e55a08a"
 dependencies = [
  "aes",
  "crc32fast",
@@ -1529,7 +1529,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 [[package]]
 name = "str0m"
 version = "0.23.0"
-source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=a4a1785eb03c2bdabd7b318abff4e7758fbd5abc#a4a1785eb03c2bdabd7b318abff4e7758fbd5abc"
+source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=31dcb69526418426c1d3696d5b6138567e55a08a#31dcb69526418426c1d3696d5b6138567e55a08a"
 dependencies = [
  "arrayvec",
  "base64ct",

@@ -4,6 +4,7 @@
 //! Guest input the arbiter lets through is encoded with the desktop encoder and queued straight
 //! into the live NVST session; the host's own controller goes through the same arbiter first.
 
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
@@ -41,15 +42,43 @@ fn input_origin() -> Instant {
     *ORIGIN.get_or_init(Instant::now)
 }
 
+/// Offset from `input_origin()` to the Kotlin encoder's session clock, in µs.
+static SESSION_CLOCK_OFFSET_US: AtomicI64 = AtomicI64::new(0);
+
+/// The Kotlin input path stamps every protocol-v3 packet (`0x23` + big-endian µs) with its
+/// session clock. Guest input must use that same clock: the NVST encoder forwards each gamepad
+/// report's own timestamp, and the host's and the guest's reports for the same controller
+/// slot alternating between two unrelated clocks (one near zero) is not what GFN expects.
+pub(crate) fn note_host_input_packet(bytes: &[u8]) {
+    if bytes.len() < 9 || bytes[0] != 0x23 {
+        return;
+    }
+    let mut ts = [0u8; 8];
+    ts.copy_from_slice(&bytes[1..9]);
+    let session_us = u64::from_be_bytes(ts);
+    if session_us == 0 {
+        return;
+    }
+    let origin_us = i64::try_from(input_origin().elapsed().as_micros()).unwrap_or(i64::MAX);
+    SESSION_CLOCK_OFFSET_US.store(session_us as i64 - origin_us, Ordering::Relaxed);
+}
+
+/// Now on the host's input clock (see [`note_host_input_packet`]).
+fn input_timestamp_us() -> u64 {
+    let origin_us = i64::try_from(input_origin().elapsed().as_micros()).unwrap_or(i64::MAX);
+    u64::try_from(origin_us.saturating_add(SESSION_CLOCK_OFFSET_US.load(Ordering::Relaxed))).unwrap_or(0)
+}
+
 /// Called by the NVST session when it starts (Some) and stops (None).
 pub(crate) fn set_active_input(sink: Option<Arc<dyn InputSink>>) {
+    // A new session has a new clock; learn it again from its first packets.
+    SESSION_CLOCK_OFFSET_US.store(0, Ordering::Relaxed);
     *ACTIVE_INPUT.lock().unwrap_or_else(|e| e.into_inner()) = sink;
 }
 
 /// Encodes one routed input exactly like the desktop and queues it into the active session.
 pub(crate) fn submit_routed(input: CapturedInput) -> bool {
-    let timestamp_us = u64::try_from(input_origin().elapsed().as_micros()).unwrap_or(u64::MAX);
-    let bytes = captured_input_packet(input, timestamp_us);
+    let bytes = captured_input_packet(input, input_timestamp_us());
     if bytes.is_empty() {
         return false;
     }
@@ -243,6 +272,21 @@ mod tests {
         assert_eq!(&sent[0][..expected.len() - 8], &expected[..expected.len() - 8]);
         set_active_input(None);
         assert!(!submit_routed(pad(0x1000)), "no session, nothing sent");
+    }
+
+    #[test]
+    fn guest_input_uses_the_host_session_clock() {
+        // Kotlin's packet says the session clock is at 600 s.
+        let mut packet = vec![0x23];
+        packet.extend_from_slice(&600_000_000u64.to_be_bytes());
+        packet.push(0x22);
+        note_host_input_packet(&packet);
+        let ts = input_timestamp_us();
+        assert!((600_000_000..600_000_000 + 5_000_000).contains(&ts), "{ts}");
+        // Raw (unwrapped) packets carry no clock and change nothing.
+        note_host_input_packet(&[12, 0, 0, 0]);
+        assert!(input_timestamp_us() >= ts);
+        SESSION_CLOCK_OFFSET_US.store(0, Ordering::Relaxed);
     }
 
     #[test]

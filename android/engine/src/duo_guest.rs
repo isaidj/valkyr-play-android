@@ -12,7 +12,7 @@ use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use jni::sys::{jboolean, jint, jstring};
 use jni::{JNIEnv, JavaVM};
 use opennow_duo::guest::{
-    GuestInputSource, GuestMediaFeedback, GuestMediaRuntime, GuestMediaSession, GuestVideoCodec,
+    GuestInputSource, GuestMediaFeedback, GuestMediaRuntime, GuestMediaSession, GuestVideoCodec, GuestVideoFormat,
     ValkyrDuoGuestManager,
 };
 use opennow_duo::host::ValkyrDuoHostManager;
@@ -85,7 +85,8 @@ struct KotlinMedia {
 struct AndroidGuestMedia(Arc<KotlinMedia>);
 
 impl GuestMediaRuntime for AndroidGuestMedia {
-    fn start(&self, codec: GuestVideoCodec, feedback: Sender<GuestMediaFeedback>) -> Result<Box<dyn GuestMediaSession>, String> {
+    // MediaCodec reads bit depth and color from the stream itself, so the format is not needed here.
+    fn start(&self, codec: GuestVideoCodec, _format: GuestVideoFormat, feedback: Sender<GuestMediaFeedback>) -> Result<Box<dyn GuestMediaSession>, String> {
         *FEEDBACK.lock().unwrap_or_else(|e| e.into_inner()) = Some(feedback);
         let media = Arc::clone(&self.0);
         let mut env = media.vm.attach_current_thread_permanently().map_err(|e| e.to_string())?;
@@ -400,17 +401,20 @@ mod tests {
                 v.lock().unwrap().push((f.timestamp, f.contiguous));
             }
         }));
+        // Stay under the audio lane's depth: the point is that a stalled video decoder never
+        // holds audio back, not how fast the audio thread drains a burst.
+        let frames = (AUDIO_LANE_DEPTH - 2) as u64;
         let started = Instant::now();
-        for ts in 0..40 {
+        for ts in 0..frames {
             lanes.push(frame(MediaCodec::H265, ts == 0, ts));
             lanes.push(frame(MediaCodec::Opus { channels: 2 }, true, ts));
         }
         assert!(started.elapsed() < Duration::from_millis(100), "push must not wait for the decoder");
         std::thread::sleep(Duration::from_millis(100));
-        assert_eq!(audio_seen.load(Ordering::SeqCst), 40, "audio is not held behind video");
+        assert_eq!(audio_seen.load(Ordering::SeqCst) as u64, frames, "audio is not held behind video");
         lanes.close();
         let video = video_seen.lock().unwrap();
-        assert!(video.len() < 40, "overflowing video is dropped, not queued forever");
+        assert!((video.len() as u64) < frames, "overflowing video is dropped, not queued forever");
         assert!(video.iter().any(|(_, contiguous)| !contiguous), "a drop marks the next frame as a gap");
     }
 
