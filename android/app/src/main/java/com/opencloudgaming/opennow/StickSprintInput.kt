@@ -3,41 +3,93 @@ package com.opencloudgaming.opennow
 import kotlin.math.sqrt
 
 private const val STICK_SPRINT_SOURCE = "stick-sprint"
-private const val SPRINT_ON_MAGNITUDE = 0.9f
-private const val SPRINT_OFF_MAGNITUDE = 0.7f
-/** Forward share of the push: 0.5 lets diagonals up to ~60° off straight ahead run. */
-private const val SPRINT_FORWARD_SHARE = 0.5f
+
+/** The finger must leave the stick well behind: 2.2× the knob travel, past the drawn ring. */
+internal const val SPRINT_LOCK_ARM_RING = 2.2f
+private const val SPRINT_LOCK_DISARM_RING = 1.85f
 
 /**
- * Whether the stick asks to run. Overlay coordinates: y < 0 is forward. Once running, the push may
- * relax a little before it stops, so the edge of the threshold does not flicker.
+ * Two-thumb run for the left stick, the way mobile shooters do it: drag the finger out past the
+ * stick's ring, in any direction, and the profile's run control is held. Let go out there and
+ * running locks, the stick staying pushed that way with no thumb on it. Touching the stick again
+ * cancels the lock. A hard push inside the ring only walks.
  */
-internal fun stickSprintEngaged(x: Float, y: Float, wasRunning: Boolean): Boolean {
-    val magnitude = sqrt(x * x + y * y)
-    if (magnitude <= 0f) return false
-    val forward = -y / magnitude
-    val needed = if (wasRunning) SPRINT_OFF_MAGNITUDE else SPRINT_ON_MAGNITUDE
-    return magnitude >= needed && forward >= SPRINT_FORWARD_SHARE
+internal class StickSprintLock(
+    private val client: TouchOverlayInput,
+    private val binding: TouchExtraButtonBinding,
+) {
+    var locked = false
+        private set
+    var armed = false
+        private set
+    /** Unit direction (x, y; y < 0 forward) the stick keeps pushing while locked. */
+    var lockedDirection: Pair<Float, Float>? = null
+        private set
+    private var held = false
+    private var lastX = 0f
+    private var lastY = 0f
+
+    /** A finger touched the stick. Returns true when this touch cancelled a lock. */
+    fun touchDown(): Boolean {
+        val wasLocked = locked
+        locked = false
+        armed = false
+        lockedDirection = null
+        setHeld(false)
+        return wasLocked
+    }
+
+    /** Raw finger offset from the stick center in px (y < 0 forward), before any clamping. */
+    fun drag(dx: Float, dy: Float, knobTravel: Float): Boolean {
+        if (knobTravel <= 0f || !dx.isFinite() || !dy.isFinite()) return armed
+        val distance = sqrt(dx * dx + dy * dy)
+        lastX = dx
+        lastY = dy
+        val ring = if (armed) SPRINT_LOCK_DISARM_RING else SPRINT_LOCK_ARM_RING
+        armed = distance >= knobTravel * ring
+        setHeld(armed)
+        return armed
+    }
+
+    /** The finger left the stick. Returns true when running is now locked on. */
+    fun release(): Boolean {
+        locked = armed
+        armed = false
+        val distance = sqrt(lastX * lastX + lastY * lastY)
+        lockedDirection = if (locked && distance > 0f) (lastX / distance) to (lastY / distance) else null
+        setHeld(locked)
+        return locked
+    }
+
+    fun reset() {
+        locked = false
+        armed = false
+        lockedDirection = null
+        setHeld(false)
+    }
+
+    private fun setHeld(next: Boolean) {
+        if (next == held) return
+        held = next
+        binding.buttonMasks.forEach { client.setVirtualButtonFromSource(it, STICK_SPRINT_SOURCE, next) }
+        if (binding.leftTrigger) client.setVirtualTriggerFromSource(true, STICK_SPRINT_SOURCE, next)
+        if (binding.rightTrigger) client.setVirtualTriggerFromSource(false, STICK_SPRINT_SOURCE, next)
+    }
 }
 
-/** Holds the profile's run control while the left stick is pushed past the run threshold. */
-internal class StickSprintInput(
-    private val delegate: TouchOverlayInput,
-    private val binding: TouchExtraButtonBinding,
-) : TouchOverlayInput by delegate {
-    private val stickSources = VirtualStickSourceState()
-    private var running = false
+internal enum class RadialDpadDirection(val mask: Int) {
+    Up(GamepadButtonMapping.DPAD_UP),
+    Down(GamepadButtonMapping.DPAD_DOWN),
+    Left(GamepadButtonMapping.DPAD_LEFT),
+    Right(GamepadButtonMapping.DPAD_RIGHT),
+}
 
-    override fun setVirtualLeftStick(x: Float, y: Float) = setVirtualLeftStickFromSource("primary-left-stick", x, y)
-
-    override fun setVirtualLeftStickFromSource(sourceId: String, x: Float, y: Float) {
-        delegate.setVirtualLeftStickFromSource(sourceId, x, y)
-        val stick = stickSources.update(sourceId, virtualStickAxis(x), virtualStickAxis(y))
-        val next = stickSprintEngaged(stick.x, stick.y, running)
-        if (next == running) return
-        running = next
-        binding.buttonMasks.forEach { delegate.setVirtualButtonFromSource(it, STICK_SPRINT_SOURCE, next) }
-        if (binding.leftTrigger) delegate.setVirtualTriggerFromSource(true, STICK_SPRINT_SOURCE, next)
-        if (binding.rightTrigger) delegate.setVirtualTriggerFromSource(false, STICK_SPRINT_SOURCE, next)
+/** Which arrow of the radial d-pad a finger offset (y < 0 up) leans to, or null near the center. */
+internal fun radialDpadDirection(dx: Float, dy: Float, deadZone: Float): RadialDpadDirection? {
+    if (!dx.isFinite() || !dy.isFinite() || sqrt(dx * dx + dy * dy) < deadZone) return null
+    return if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
+        if (dx < 0f) RadialDpadDirection.Left else RadialDpadDirection.Right
+    } else {
+        if (dy < 0f) RadialDpadDirection.Up else RadialDpadDirection.Down
     }
 }

@@ -1080,6 +1080,12 @@
     <string name="touch_icon_key">Cheie</string>
     <string name="touch_icon_puzzle">Puzzle</string>
     <string name="touch_icon_sprint">Sprint</string>
+    <string name="touch_icon_sword">Sabie</string>
+    <string name="touch_icon_cleave">Tăietură dublă</string>
+    <string name="touch_icon_sit">Așezare</string>
+    <string name="touch_icon_sheathe">Pune arma în teacă</string>
+    <string name="touch_icon_sneak">Furișare</string>
+    <string name="touch_icon_jump_up">Săritură</string>
     <string name="touch_button_size">Dimensiune butoane</string>
     <string name="touch_button_size_value">Dimensiune buton: %1$d%%</string>
     <string name="touch_button_size_hint">Scalează acest buton relativ la dimensiunea dispunerii.</string>

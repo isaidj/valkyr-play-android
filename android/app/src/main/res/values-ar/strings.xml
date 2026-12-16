@@ -1083,6 +1083,12 @@
     <string name="touch_icon_key">مفتاح</string>
     <string name="touch_icon_puzzle">لغز</string>
     <string name="touch_icon_sprint">عدو سريع</string>
+    <string name="touch_icon_sword">سيف</string>
+    <string name="touch_icon_cleave">ضربة مزدوجة</string>
+    <string name="touch_icon_sit">جلوس</string>
+    <string name="touch_icon_sheathe">غمد السلاح</string>
+    <string name="touch_icon_sneak">تسلل</string>
+    <string name="touch_icon_jump_up">قفز</string>
     <string name="touch_button_size">حجم الأزرار</string>
     <string name="touch_button_size_value">حجم الزر: %1$d%%</string>
     <string name="touch_button_size_hint">يضبط حجم هذا الزر بالنسبة إلى إعدادات حجم التخطيط.</string>

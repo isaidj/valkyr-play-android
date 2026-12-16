@@ -19,8 +19,11 @@ data class TouchButtonAppearance(
 internal fun TouchButtonAppearance?.aimsOnDrag(defaultEnabled: Boolean): Boolean =
     this?.aimOnDrag ?: defaultEnabled
 
+/** The action-arc layout's radial d-pad; its shape also styles the arrows it opens. */
+internal const val RADIAL_DPAD_APPEARANCE_KEY = "radial_dpad"
+
 internal val touchButtonKeys = listOf("A", "B", "X", "Y", "LT", "RT", "LB", "RB", "LS", "RS", "◀", "▶") +
-    (1..TOUCH_EXTRA_BUTTON_COUNT).map { "extra$it" }
+    (1..TOUCH_EXTRA_BUTTON_COUNT).map { "extra$it" } + RADIAL_DPAD_APPEARANCE_KEY
 internal fun AndroidTouchSettings.touchButtonAppearanceKeys(): List<String> =
     (touchButtonKeys.filterNot { it.startsWith("keyboard_") } + keyboardButtons.map(KeyboardOverlayButton::appearanceKey)).distinct()
 

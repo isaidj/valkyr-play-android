@@ -1081,6 +1081,12 @@
     <string name="touch_icon_key">Klucz</string>
     <string name="touch_icon_puzzle">Zagadka</string>
     <string name="touch_icon_sprint">Sprint</string>
+    <string name="touch_icon_sword">Miecz</string>
+    <string name="touch_icon_cleave">Podwójne cięcie</string>
+    <string name="touch_icon_sit">Usiądź</string>
+    <string name="touch_icon_sheathe">Schowaj broń</string>
+    <string name="touch_icon_sneak">Skradanie</string>
+    <string name="touch_icon_jump_up">Skok</string>
     <string name="touch_button_size">Rozmiar przycisków</string>
     <string name="touch_button_size_value">Rozmiar przycisku: %1$d%%</string>
     <string name="touch_button_size_hint">Skaluje ten przycisk względem ustawionego rozmiaru układu.</string>

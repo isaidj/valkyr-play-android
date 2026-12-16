@@ -1079,6 +1079,12 @@
     <string name="touch_icon_key">Schlüssel</string>
     <string name="touch_icon_puzzle">Rätsel</string>
     <string name="touch_icon_sprint">Sprinten</string>
+    <string name="touch_icon_sword">Schwert</string>
+    <string name="touch_icon_cleave">Doppelhieb</string>
+    <string name="touch_icon_sit">Sitzen</string>
+    <string name="touch_icon_sheathe">Wegstecken</string>
+    <string name="touch_icon_sneak">Schleichen</string>
+    <string name="touch_icon_jump_up">Springen</string>
     <string name="touch_button_size">Schaltflächengröße</string>
     <string name="touch_button_size_value">Tastengröße: %1$d%%</string>
     <string name="touch_button_size_hint">Skaliert diese Taste relativ zur eingestellten Layoutgröße.</string>

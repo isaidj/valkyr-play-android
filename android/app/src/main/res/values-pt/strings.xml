@@ -1080,6 +1080,12 @@
     <string name="touch_icon_key">Chave</string>
     <string name="touch_icon_puzzle">Quebra-cabeças</string>
     <string name="touch_icon_sprint">Correr depressa</string>
+    <string name="touch_icon_sword">Espada</string>
+    <string name="touch_icon_cleave">Golpe duplo</string>
+    <string name="touch_icon_sit">Sentar</string>
+    <string name="touch_icon_sheathe">Embainhar</string>
+    <string name="touch_icon_sneak">Furtividade</string>
+    <string name="touch_icon_jump_up">Pular</string>
     <string name="touch_button_size">Tamanho dos botões</string>
     <string name="touch_button_size_value">Tamanho do botão: %1$d%%</string>
     <string name="touch_button_size_hint">Ajusta este botão relativamente ao tamanho da disposição.</string>

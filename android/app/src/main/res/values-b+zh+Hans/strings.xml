@@ -1078,6 +1078,12 @@
     <string name="touch_icon_key">钥匙</string>
     <string name="touch_icon_puzzle">谜题</string>
     <string name="touch_icon_sprint">冲刺</string>
+    <string name="touch_icon_sword">剑</string>
+    <string name="touch_icon_cleave">双重斩击</string>
+    <string name="touch_icon_sit">坐下</string>
+    <string name="touch_icon_sheathe">收起武器</string>
+    <string name="touch_icon_sneak">潜行</string>
+    <string name="touch_icon_jump_up">跳跃</string>
     <string name="touch_button_size">按钮大小</string>
     <string name="touch_button_size_value">按键大小：%1$d%%</string>
     <string name="touch_button_size_hint">根据布局大小设置调整此按键的相对大小。</string>

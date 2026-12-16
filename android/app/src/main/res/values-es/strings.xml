@@ -1087,6 +1087,12 @@
     <string name="touch_icon_key">Llave</string>
     <string name="touch_icon_puzzle">Rompecabezas</string>
     <string name="touch_icon_sprint">Esprintar</string>
+    <string name="touch_icon_sword">Espada</string>
+    <string name="touch_icon_cleave">Tajo doble</string>
+    <string name="touch_icon_sit">Sentarse</string>
+    <string name="touch_icon_sheathe">Enfundar</string>
+    <string name="touch_icon_sneak">Sigilo</string>
+    <string name="touch_icon_jump_up">Saltar</string>
     <string name="touch_button_size">Tamaño de los botones</string>
     <string name="touch_button_size_value">Tamaño del botón: %1$d%%</string>
     <string name="touch_button_size_hint">Escala este botón respecto al tamaño de la distribución.</string>

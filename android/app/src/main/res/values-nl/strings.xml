@@ -1079,6 +1079,12 @@
     <string name="touch_icon_key">Sleutel</string>
     <string name="touch_icon_puzzle">Puzzel</string>
     <string name="touch_icon_sprint">Sprinten</string>
+    <string name="touch_icon_sword">Zwaard</string>
+    <string name="touch_icon_cleave">Dubbele slag</string>
+    <string name="touch_icon_sit">Zitten</string>
+    <string name="touch_icon_sheathe">Opbergen</string>
+    <string name="touch_icon_sneak">Sluipen</string>
+    <string name="touch_icon_jump_up">Springen</string>
     <string name="touch_button_size">Knopgrootte</string>
     <string name="touch_button_size_value">Knopgrootte: %1$d%%</string>
     <string name="touch_button_size_hint">Schaalt deze knop ten opzichte van de ingestelde indelingsgrootte.</string>

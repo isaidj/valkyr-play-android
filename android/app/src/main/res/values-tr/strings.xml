@@ -1079,6 +1079,12 @@
     <string name="touch_icon_key">Anahtar</string>
     <string name="touch_icon_puzzle">Bulmaca</string>
     <string name="touch_icon_sprint">Depar</string>
+    <string name="touch_icon_sword">Kılıç</string>
+    <string name="touch_icon_cleave">Çift kesik</string>
+    <string name="touch_icon_sit">Otur</string>
+    <string name="touch_icon_sheathe">Kınına koy</string>
+    <string name="touch_icon_sneak">Gizlen</string>
+    <string name="touch_icon_jump_up">Zıpla</string>
     <string name="touch_button_size">Düğme boyutu</string>
     <string name="touch_button_size_value">Düğme boyutu: %1$d%%</string>
     <string name="touch_button_size_hint">Bu düğmeyi düzen boyutu ayarınıza göre ölçekler.</string>

@@ -65,6 +65,12 @@ internal enum class TouchButtonIcon(val vector: ImageVector, @StringRes val labe
     Key(Icons.Default.Key, R.string.touch_icon_key),
     Puzzle(Icons.Default.Extension, R.string.touch_icon_puzzle),
     Sprint(Icons.Default.Bolt, R.string.touch_icon_sprint),
+    Sword(TouchActionIcons.Sword, R.string.touch_icon_sword),
+    Cleave(TouchActionIcons.Cleave, R.string.touch_icon_cleave),
+    Sit(TouchActionIcons.Sit, R.string.touch_icon_sit),
+    Sheathe(TouchActionIcons.Sheathe, R.string.touch_icon_sheathe),
+    Sneak(TouchActionIcons.Sneak, R.string.touch_icon_sneak),
+    JumpUp(TouchActionIcons.JumpUp, R.string.touch_icon_jump_up),
 }
 
 internal val LocalTouchButtonAppearances = staticCompositionLocalOf<Map<String, TouchButtonAppearance>> { emptyMap() }
@@ -83,6 +89,7 @@ private fun touchButtonName(key: String, touch: AndroidTouchSettings): String = 
     key == "keyboard_f" -> "F key"
     key == "keyboard_q" -> "Q key"
     key.startsWith("extra") -> stringResource(R.string.settings_touch_extra_button, key.removePrefix("extra").toInt())
+    key == RADIAL_DPAD_APPEARANCE_KEY -> "Radial d-pad"
     key == "◀" -> "Select"
     key == "▶" -> "Start"
     else -> key

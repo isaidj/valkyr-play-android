@@ -115,10 +115,11 @@ internal data class RightStickDragOutput(
     val sensitivity: Float,
 )
 
-private val LocalTouchInputEnabled = staticCompositionLocalOf { true }
+internal val LocalTouchInputEnabled = staticCompositionLocalOf { true }
 private val LocalTouchButtonDragOutput = staticCompositionLocalOf<TouchMouseOutput?> { null }
 private val LocalTouchButtonRightStickDrag = staticCompositionLocalOf<RightStickDragOutput?> { null }
 private val LocalTouchAimStateReporter = staticCompositionLocalOf<((String, Boolean) -> Unit)?> { null }
+internal val LocalStickSprintLock = staticCompositionLocalOf<StickSprintLock?> { null }
 
 @Composable
 internal fun TouchOverlay(
@@ -139,15 +140,16 @@ internal fun TouchOverlay(
     onAimingChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    // Two-thumb run: pushing the stick far forward holds the profile's run control.
-    val baseClient = client
-    @Suppress("NAME_SHADOWING")
-    val client = remember(baseClient, touch.keyboardModeEnabled, touch.gamepadStickSprint) {
+    // Two-thumb run: dragging out past the left stick's ring holds the profile's run control.
+    val stickSprintLock = remember(client, touch.keyboardModeEnabled, touch.gamepadStickSprint) {
         if (touch.keyboardModeEnabled || touch.gamepadStickSprint == TouchExtraButtonAction.None) {
-            baseClient
+            null
         } else {
-            StickSprintInput(baseClient, touchExtraButtonBinding(touch.gamepadStickSprint))
+            StickSprintLock(client, touchExtraButtonBinding(touch.gamepadStickSprint))
         }
+    }
+    DisposableEffect(stickSprintLock, inputResetKey) {
+        onDispose { stickSprintLock?.reset() }
     }
     var editingButton by remember(layoutEditing) { mutableStateOf<String?>(null) }
     val currentOnAimingChange by rememberUpdatedState(onAimingChange)
@@ -246,6 +248,7 @@ internal fun TouchOverlay(
         LocalTouchButtonDragOutput provides if (useRightStickButtonDrag || useArpgSkillWheel) null else mouseOutput,
         LocalTouchButtonRightStickDrag provides rightStickButtonDrag,
         LocalTouchAimStateReporter provides reportAimState,
+        LocalStickSprintLock provides stickSprintLock,
     ) {
         key(client, touch, layoutEditing, inputResetKey) {
             BoxWithConstraints(
@@ -309,6 +312,24 @@ internal fun TouchOverlay(
                             joystickMode = touch.joystickMode,
                             joystickDeadZone = touch.joystickDeadZone,
                             landscape = landscape,
+                            layoutEditing = layoutEditing,
+                            getLocalOffset = getOrientationLocalOffset,
+                            onLocalOffsetChange = onOrientationLocalOffsetChange,
+                            onButtonTone = onButtonTone,
+                        )
+                    } else if (landscape && touch.gamepadLayout == TouchGamepadLayout.ActionArc) {
+                        ActionArcTouchControls(
+                            client = client,
+                            opacity = opacity,
+                            layoutScale = layoutScale,
+                            buttonScale = buttonScale,
+                            stickScale = stickScale,
+                            leftStickScale = touch.leftStickScale,
+                            extraButtonCombos = List(TOUCH_EXTRA_BUTTON_COUNT, touch::extraButtonCombo),
+                            joystickMode = touch.joystickMode,
+                            aimMode = touch.aimMode,
+                            aimZoneSensitivity = touch.aimZoneSensitivity,
+                            joystickDeadZone = touch.joystickDeadZone,
                             layoutEditing = layoutEditing,
                             getLocalOffset = getOrientationLocalOffset,
                             onLocalOffsetChange = onOrientationLocalOffsetChange,
@@ -784,7 +805,7 @@ private fun KeyboardWASDStick(
 }
 
 @Composable
-private fun WideDynamicStickZone(
+internal fun WideDynamicStickZone(
     id: String,
     client: TouchOverlayInput,
     diameter: Dp,
@@ -795,8 +816,12 @@ private fun WideDynamicStickZone(
     badgeHighlighted: Boolean = false,
     onChange: (Float, Float) -> Unit,
     modifier: Modifier = Modifier,
+    sprintLockEnabled: Boolean = false,
 ) {
     val density = LocalDensity.current
+    val sprintLock = if (sprintLockEnabled) LocalStickSprintLock.current else null
+    var sprintPhase by remember { mutableStateOf(SprintLockPhase.Idle) }
+    var sprintRing by remember { mutableStateOf(0f) }
     val inputEnabled = LocalTouchInputEnabled.current
     val currentOnChange by rememberUpdatedState(onChange)
     val diameterPx = with(density) { diameter.toPx() }
@@ -815,6 +840,7 @@ private fun WideDynamicStickZone(
     DisposableEffect(client, id) {
         onDispose {
             currentOnChange(0f, 0f)
+            sprintLock?.reset()
             NativeStreamInputRouter.clearTouchControllerPassthroughBound(id)
         }
     }
@@ -844,9 +870,16 @@ private fun WideDynamicStickZone(
                     pressed = true
                     baseOffset = gestureCenter - restingCenter
                     var lastValue = Offset.Zero
+                    sprintLock?.touchDown()
+                    sprintPhase = SprintLockPhase.Idle
+                    sprintRing = maxRadius * SPRINT_LOCK_ARM_RING
 
                     fun updateStick(position: Offset) {
-                        val clamped = clampStickOffset(position - gestureCenter, maxRadius)
+                        val raw = position - gestureCenter
+                        if (sprintLock != null) {
+                            sprintPhase = if (sprintLock.drag(raw.x, raw.y, maxRadius)) SprintLockPhase.Armed else SprintLockPhase.Idle
+                        }
+                        val clamped = clampStickOffset(raw, maxRadius)
                         val value = touchStickValue(clamped.x, clamped.y, maxRadius, deadZone)
                         if (value != lastValue) {
                             currentOnChange(value.x, value.y)
@@ -869,8 +902,16 @@ private fun WideDynamicStickZone(
                             change.consume()
                         }
                     } finally {
-                        currentOnChange(0f, 0f)
-                        knobOffset = Offset.Zero
+                        val lockedDirection = if (sprintLock?.release() == true) sprintLock.lockedDirection else null
+                        if (lockedDirection != null) {
+                            currentOnChange(lockedDirection.first, lockedDirection.second)
+                            knobOffset = Offset(lockedDirection.first * maxRadius, lockedDirection.second * maxRadius)
+                            sprintPhase = SprintLockPhase.Locked
+                        } else {
+                            currentOnChange(0f, 0f)
+                            knobOffset = Offset.Zero
+                            sprintPhase = SprintLockPhase.Idle
+                        }
                         baseOffset = Offset.Zero
                         pressed = false
                     }
@@ -881,7 +922,13 @@ private fun WideDynamicStickZone(
         Box(
             modifier = Modifier
                 .padding(start = restStartPadding)
-                .offset(x = restOffset.x.dp, y = restOffset.y.dp),
+                .offset(x = restOffset.x.dp, y = restOffset.y.dp)
+                .sprintLockRing(
+                    visible = sprintLock != null && (pressed || sprintPhase == SprintLockPhase.Locked),
+                    phase = sprintPhase,
+                    radiusPx = { sprintRing },
+                    center = { displayedBaseOffset.value },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             TouchStickFace(diameter = diameter, base = { displayedBaseOffset.value }, knob = { knobOffset })
@@ -1182,6 +1229,7 @@ private fun PortraitTouchControls(
                 mode = joystickMode,
                 deadZone = joystickDeadZone,
                 onChange = client::setVirtualLeftStick,
+                sprintLockEnabled = true,
             )
         }
 
@@ -1365,6 +1413,7 @@ private fun BoxScope.LandscapeTouchControls(
                 restOffset = getLocalOffset("lstick"),
                 restStartPadding = dpadWidth + 14.dp,
                 onChange = client::setVirtualLeftStick,
+                sprintLockEnabled = true,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth(0.44f)
@@ -1553,6 +1602,7 @@ private fun BoxScope.LandscapeTouchControls(
                 mode = joystickMode,
                 deadZone = joystickDeadZone,
                 onChange = client::setVirtualLeftStick,
+                sprintLockEnabled = true,
             )
         }
 
@@ -2055,7 +2105,7 @@ internal fun dragDeltaToRightStickValue(
 }
 
 @Composable
-private fun DragToRightStickAimSurface(
+internal fun DragToRightStickAimSurface(
     id: String,
     client: TouchOverlayInput,
     opacity: Float,
@@ -2218,16 +2268,20 @@ private fun StickWithThumbButton(
 }
 
 @Composable
-private fun VirtualStick(
+internal fun VirtualStick(
     label: String,
     client: TouchOverlayInput,
     diameter: androidx.compose.ui.unit.Dp,
     mode: TouchJoystickMode,
     deadZone: Float,
     onChange: (Float, Float) -> Unit,
+    sprintLockEnabled: Boolean = false,
 ) {
     val inputEnabled = LocalTouchInputEnabled.current
     val currentOnChange by rememberUpdatedState(onChange)
+    val sprintLock = if (sprintLockEnabled) LocalStickSprintLock.current else null
+    var sprintPhase by remember { mutableStateOf(SprintLockPhase.Idle) }
+    var sprintRing by remember { mutableStateOf(0f) }
     var knobOffset by remember { mutableStateOf(Offset.Zero) }
     var baseOffset by remember { mutableStateOf(Offset.Zero) }
     var pressed by remember { mutableStateOf(false) }
@@ -2240,12 +2294,19 @@ private fun VirtualStick(
     DisposableEffect(client) {
         onDispose {
             currentOnChange(0f, 0f)
+            sprintLock?.reset()
         }
     }
 
     Box(
         Modifier
             .size(diameter)
+            .sprintLockRing(
+                visible = sprintLock != null && (pressed || sprintPhase == SprintLockPhase.Locked),
+                phase = sprintPhase,
+                radiusPx = { sprintRing },
+                center = { displayedBaseOffset.value },
+            )
             .pointerInput(client, mode, deadZone, inputEnabled) {
                 if (!inputEnabled) return@pointerInput
                 awaitEachGesture {
@@ -2256,9 +2317,16 @@ private fun VirtualStick(
                     pressed = true
                     baseOffset = gestureCenter - fixedCenter
                     var lastValue = Offset.Zero
+                    sprintLock?.touchDown()
+                    sprintPhase = SprintLockPhase.Idle
+                    sprintRing = maxRadius * SPRINT_LOCK_ARM_RING
 
                     fun updateStick(position: Offset) {
-                        val clamped = clampStickOffset(position - gestureCenter, maxRadius)
+                        val raw = position - gestureCenter
+                        if (sprintLock != null) {
+                            sprintPhase = if (sprintLock.drag(raw.x, raw.y, maxRadius)) SprintLockPhase.Armed else SprintLockPhase.Idle
+                        }
+                        val clamped = clampStickOffset(raw, maxRadius)
                         val value = touchStickValue(clamped.x, clamped.y, maxRadius, deadZone)
                         if (value != lastValue) {
                             currentOnChange(value.x, value.y)
@@ -2281,8 +2349,16 @@ private fun VirtualStick(
                             change.consume()
                         }
                     } finally {
-                        currentOnChange(0f, 0f)
-                        knobOffset = Offset.Zero
+                        val lockedDirection = if (sprintLock?.release() == true) sprintLock.lockedDirection else null
+                        if (lockedDirection != null) {
+                            currentOnChange(lockedDirection.first, lockedDirection.second)
+                            knobOffset = Offset(lockedDirection.first * maxRadius, lockedDirection.second * maxRadius)
+                            sprintPhase = SprintLockPhase.Locked
+                        } else {
+                            currentOnChange(0f, 0f)
+                            knobOffset = Offset.Zero
+                            sprintPhase = SprintLockPhase.Idle
+                        }
                         baseOffset = Offset.Zero
                         pressed = false
                     }
@@ -2616,13 +2692,14 @@ private fun GamepadBumperButton(
 }
 
 @Composable
-private fun GamepadActionButton(
+internal fun GamepadActionButton(
     actions: List<TouchExtraButtonAction>,
     appearanceKey: String,
     sourceId: String,
     client: TouchOverlayInput,
     size: Dp,
     onPressTone: () -> Unit,
+    showGamepadBadge: Boolean = true,
 ) {
     val currentOnPressTone by rememberUpdatedState(onPressTone)
     val aimStateReporter = LocalTouchAimStateReporter.current
@@ -2653,7 +2730,13 @@ private fun GamepadActionButton(
         ),
         contentAlignment = Alignment.Center,
     ) {
-        TouchCapFace(label = touchExtraButtonCapLabel(actions), pressed = pressed, diameter = size, appearanceKey = appearanceKey)
+        TouchCapFace(
+            label = touchExtraButtonCapLabel(actions),
+            pressed = pressed,
+            diameter = size,
+            appearanceKey = appearanceKey,
+            showGamepadBadge = showGamepadBadge,
+        )
     }
     DisposableEffect(client, actions, sourceId) {
         onDispose { dispatch(false) }

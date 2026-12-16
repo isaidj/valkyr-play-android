@@ -1078,6 +1078,12 @@
     <string name="touch_icon_key">열쇠</string>
     <string name="touch_icon_puzzle">퍼즐</string>
     <string name="touch_icon_sprint">전력 질주</string>
+    <string name="touch_icon_sword">검</string>
+    <string name="touch_icon_cleave">이중 베기</string>
+    <string name="touch_icon_sit">앉기</string>
+    <string name="touch_icon_sheathe">무기 넣기</string>
+    <string name="touch_icon_sneak">은신</string>
+    <string name="touch_icon_jump_up">점프</string>
     <string name="touch_button_size">버튼 크기</string>
     <string name="touch_button_size_value">버튼 크기: %1$d%%</string>
     <string name="touch_button_size_hint">배치 크기 설정을 기준으로 이 버튼의 상대 크기를 조정합니다.</string>

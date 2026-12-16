@@ -330,6 +330,13 @@ enum class TouchControllerStyle {
     Arcade,
 }
 
+/** Landscape gamepad arrangement. ActionArc: a big attack in the corner with actions fanned around it. */
+@Serializable
+enum class TouchGamepadLayout {
+    Standard,
+    ActionArc,
+}
+
 @Serializable
 enum class TouchJoystickMode {
     Fixed,
@@ -499,10 +506,13 @@ data class AndroidTouchSettings(
     /** Auto-hold Left Shift when pushing the WASD stick straight forward (Fortnite-style sprint). */
     val wasdAutoSprint: Boolean = false,
     /**
-     * Gamepad mode: holds this control while the left stick is pushed nearly all the way forward or
-     * forward-diagonal, so a two-thumb player can run without a run button. None = off.
+     * Gamepad mode: holds this control while the finger drags out past the left stick's ring,
+     * in any direction; letting go out there locks running in that direction until the
+     * stick is touched again. None = off.
      */
     val gamepadStickSprint: TouchExtraButtonAction = TouchExtraButtonAction.None,
+    /** How the gamepad buttons are laid out in landscape. */
+    val gamepadLayout: TouchGamepadLayout = TouchGamepadLayout.Standard,
     /** In keyboard mode, dragging empty right-half space holds RMB to rotate camera (MMOs like WoW). */
     val cameraDragHoldsRightMouse: Boolean = false,
     /** Opt-in motion aiming. Kept off for compatibility and to avoid unexpected camera motion. */

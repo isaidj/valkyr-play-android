@@ -1081,6 +1081,12 @@
     <string name="touch_icon_key">Ключ</string>
     <string name="touch_icon_puzzle">Головоломка</string>
     <string name="touch_icon_sprint">Спринт</string>
+    <string name="touch_icon_sword">Меч</string>
+    <string name="touch_icon_cleave">Двойной удар</string>
+    <string name="touch_icon_sit">Сесть</string>
+    <string name="touch_icon_sheathe">Убрать оружие</string>
+    <string name="touch_icon_sneak">Скрытность</string>
+    <string name="touch_icon_jump_up">Прыжок</string>
     <string name="touch_button_size">Размер кнопок</string>
     <string name="touch_button_size_value">Размер кнопки: %1$d%%</string>
     <string name="touch_button_size_hint">Масштабирует эту кнопку относительно размера раскладки.</string>

@@ -1110,6 +1110,12 @@
     <string name="touch_icon_key">Kunci</string>
     <string name="touch_icon_puzzle">Teka-teki</string>
     <string name="touch_icon_sprint">Lari cepat</string>
+    <string name="touch_icon_sword">Pedang</string>
+    <string name="touch_icon_cleave">Tebasan ganda</string>
+    <string name="touch_icon_sit">Duduk</string>
+    <string name="touch_icon_sheathe">Sarungkan</string>
+    <string name="touch_icon_sneak">Mengendap</string>
+    <string name="touch_icon_jump_up">Lompat</string>
     <string name="touch_button_size">Ukuran tombol</string>
     <string name="touch_button_size_value">Ukuran tombol: %1$d%%</string>
     <string name="touch_button_size_hint">Mengubah ukuran tombol ini relatif terhadap pengaturan ukuran tata letak.</string>

@@ -84,6 +84,37 @@ internal object TouchActionIcons {
         outline = "M5 3 H18 V21 H5 Z M9 21 V6 L18 3 M14 12 H14.2",
     )
 
+    val Sword: ImageVector = actionIcon(
+        name = "TouchSword",
+        outline = "M19 4 L9.5 13.5 M19 4 H15 M19 4 V8 M6.5 11.5 L12.5 17.5 M8.5 15.5 L4 20",
+    )
+
+    val Cleave: ImageVector = actionIcon(
+        name = "TouchCleave",
+        outline = "M4 18 L18 4 M8 20 L20 8 M4 13 L13 4",
+    )
+
+    val Sit: ImageVector = actionIcon(
+        name = "TouchSit",
+        outline = "M7 3 V12 H17 M7 12 V20 M17 12 V20 M7 16 H17",
+    )
+
+    val Sheathe: ImageVector = actionIcon(
+        name = "TouchSheathe",
+        outline = "M12 3 V14 M8 10 L12 14 L16 10 M6 20 H18",
+    )
+
+    val Sneak: ImageVector = actionIcon(
+        name = "TouchSneak",
+        outline = "M2.5 12 C5 8 8.5 6 12 6 C15.5 6 19 8 21.5 12 C19 16 15.5 18 12 18 C8.5 18 5 16 2.5 12 Z " +
+            "M14.5 12 A2.5 2.5 0 1 1 9.5 12 A2.5 2.5 0 1 1 14.5 12 Z M4 20 L20 4",
+    )
+
+    val JumpUp: ImageVector = actionIcon(
+        name = "TouchJumpUp",
+        outline = "M6 13 L12 7 L18 13 M6 19 L12 13 L18 19",
+    )
+
     private fun actionIcon(name: String, outline: String, solid: String? = null): ImageVector =
         ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp,
             viewportWidth = 24f, viewportHeight = 24f).apply {

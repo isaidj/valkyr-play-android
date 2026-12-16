@@ -97,17 +97,20 @@ class ValheimTouchProfileTest {
             mousePad = false,
             mouseWithTouchController = false,
             keyboardModeEnabled = false,
-            opacity = 0.78f,
-            buttonBackgroundOpacity = 0.66f,
+            opacity = 0.8f,
+            buttonBackgroundOpacity = 0.3f,
             joystickMode = TouchJoystickMode.Dynamic,
             aimMode = TouchAimMode.DragToRightStick,
             aimZoneScale = 1.4f,
             aimZoneSensitivity = 1.2f,
             touchControllerStyle = TouchControllerStyle.Frost,
-            touchSkinTint = amber,
-            // Two thumbs: the left one stays on the stick, so running is the stick pushed far
-            // forward (LB held) and everything held while moving sits under the right thumb.
+            touchSkinTint = ControllerThemeRgb(236, 240, 242),
+            // Two thumbs: the left one stays on the stick, so running is dragging out past its
+            // ring (LB held, locks on release) and everything else sits under the right thumb.
             gamepadStickSprint = TouchExtraButtonAction.LeftBumper,
+            // Big attack in the corner, actions fanned around it, radial d-pad (new apps); older
+            // apps ignore this and use the offsets below.
+            gamepadLayout = TouchGamepadLayout.ActionArc,
             visibleControlGroups = TouchControlGroup.entries.toSet() -
                 setOf(TouchControlGroup.Dpad, TouchControlGroup.ThumbButtons),
             offsets = AndroidTouchSettings().offsets + mapOf(
@@ -139,25 +142,30 @@ class ValheimTouchProfileTest {
             extraButtonCombos = mapOf(
                 extraButtonComboKey(0) to TouchExtraButtonCombo(listOf(TouchExtraButtonAction.LeftTrigger, TouchExtraButtonAction.B)),
             ),
+            // Icons only (labels are the fallback for apps without the icon); every right-side
+            // button also turns the camera when dragged.
             buttonAppearances = mapOf(
-                "RT" to TouchButtonAppearance("Atacar", null, TouchButtonShape.Trigger, sizeScale = 1.7f, aimOnDrag = true),
-                "LT" to TouchButtonAppearance("Bloquear", null, TouchButtonShape.Trigger, sizeScale = 0.9f),
-                "B" to TouchButtonAppearance("Saltar", null),
-                "A" to TouchButtonAppearance("Usar", null),
-                "X" to TouchButtonAppearance("Sentar"),
-                "Y" to TouchButtonAppearance("Inv", null),
+                "RT" to TouchButtonAppearance("Atacar", "Sword", TouchButtonShape.Circle, aimOnDrag = true),
+                "LT" to TouchButtonAppearance("Bloquear", "Shield", TouchButtonShape.Circle, aimOnDrag = true),
+                "B" to TouchButtonAppearance("Saltar", "JumpUp", TouchButtonShape.Circle, aimOnDrag = true),
+                "A" to TouchButtonAppearance("Usar", "Interact", TouchButtonShape.Circle, aimOnDrag = true),
+                "X" to TouchButtonAppearance("Sentar", "Sit", TouchButtonShape.Circle, aimOnDrag = true),
+                "Y" to TouchButtonAppearance("Inv", "Inventory", TouchButtonShape.Circle, aimOnDrag = true),
                 "LB" to TouchButtonAppearance("Correr fijo", null, toggle = true, sizeScale = 0.8f),
-                "RB" to TouchButtonAppearance("Ataque 2", null, aimOnDrag = true),
-                "◀" to TouchButtonAppearance("Mapa", null),
-                "▶" to TouchButtonAppearance("Menú", null),
-                "extra1" to TouchButtonAppearance("Esquivar", null, TouchButtonShape.Diamond),
+                "RB" to TouchButtonAppearance("Ataque 2", "Cleave", TouchButtonShape.Circle, aimOnDrag = true),
+                "RS" to TouchButtonAppearance("Arma", "Sheathe", TouchButtonShape.Circle, aimOnDrag = true),
+                "LS" to TouchButtonAppearance("Sigilo", "Sneak", TouchButtonShape.Rounded),
+                "◀" to TouchButtonAppearance("Mapa", "Map", TouchButtonShape.Rounded),
+                "▶" to TouchButtonAppearance("Menú", "Menu", TouchButtonShape.Rounded),
+                "extra1" to TouchButtonAppearance("Esquivar", "Dodge", TouchButtonShape.Circle, aimOnDrag = true),
+                "radial_dpad" to TouchButtonAppearance("", null, TouchButtonShape.Circle),
                 "extra2" to TouchButtonAppearance("◀ Ítem", null, TouchButtonShape.Rounded),
                 "extra3" to TouchButtonAppearance("Poder", null, TouchButtonShape.Rounded),
-                "extra4" to TouchButtonAppearance("Arma", null, TouchButtonShape.Rounded),
-                "extra5" to TouchButtonAppearance("Sigilo", null, TouchButtonShape.Circle),
+                "extra4" to TouchButtonAppearance("Arma", "Sheathe", TouchButtonShape.Rounded),
+                "extra5" to TouchButtonAppearance("Sigilo", "Sneak", TouchButtonShape.Circle),
                 "extra6" to TouchButtonAppearance("Usar ítem", null, TouchButtonShape.Rounded),
                 "extra7" to TouchButtonAppearance("Ítem ▶", null, TouchButtonShape.Rounded),
-                "extra8" to TouchButtonAppearance("Bloquear", null, TouchButtonShape.Circle, sizeScale = 1.2f, aimOnDrag = true),
+                "extra8" to TouchButtonAppearance("Bloquear", "Shield", TouchButtonShape.Circle, sizeScale = 1.2f, aimOnDrag = true),
             ),
         )
         return TouchControlPreset(
@@ -170,7 +178,7 @@ class ValheimTouchProfileTest {
         val json = Json { prettyPrint = true }
         fun entry(preset: TouchControlPreset) = buildJsonObject {
             put("id", preset.id)
-            put("revision", if (preset.id == "valheim_gamepad") 4 else 1)
+            put("revision", if (preset.id == "valheim_gamepad") 5 else 1)
             put("preset", json.parseToJsonElement(exportTouchPresetJson(preset)))
         }
         val root = buildJsonObject {
@@ -198,7 +206,13 @@ class ValheimTouchProfileTest {
         assertTrue(kbm.keyboardButtons.any { it.actionId == "combo:mouse_right+space" })
         assertEquals(listOf(TouchExtraButtonAction.LeftTrigger, TouchExtraButtonAction.B), parsed[0].presets[1].preset.controls.extraButtonCombo(0))
         val pad = parsed[0].presets[1].preset.controls
-        listOf("RT", "RB", "extra8").forEach { assertEquals(true, pad.buttonAppearances[it]?.aimOnDrag) }
+        listOf("RT", "LT", "B", "A", "X", "Y", "RB", "RS", "extra1", "extra8").forEach {
+            assertEquals(true, pad.buttonAppearances[it]?.aimOnDrag)
+        }
+        assertEquals(TouchGamepadLayout.ActionArc, pad.gamepadLayout)
+        pad.buttonAppearances.values.mapNotNull { it.icon }.forEach { icon ->
+            assertTrue("unknown icon $icon", TouchButtonIcon.entries.any { it.name == icon })
+        }
     }
 
     @Test fun valheimGameGetsTheKeyboardLayoutFirst() {

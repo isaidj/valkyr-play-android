@@ -1078,6 +1078,12 @@
     <string name="touch_icon_key">鍵</string>
     <string name="touch_icon_puzzle">パズル</string>
     <string name="touch_icon_sprint">ダッシュ</string>
+    <string name="touch_icon_sword">剣</string>
+    <string name="touch_icon_cleave">二連斬り</string>
+    <string name="touch_icon_sit">座る</string>
+    <string name="touch_icon_sheathe">納刀</string>
+    <string name="touch_icon_sneak">忍び足</string>
+    <string name="touch_icon_jump_up">ジャンプ</string>
     <string name="touch_button_size">ボタンサイズ</string>
     <string name="touch_button_size_value">ボタンサイズ：%1$d%%</string>
     <string name="touch_button_size_hint">レイアウトのサイズ設定に対するこのボタンの大きさを調整します。</string>
