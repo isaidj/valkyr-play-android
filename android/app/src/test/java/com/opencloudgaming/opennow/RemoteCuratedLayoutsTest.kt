@@ -63,4 +63,59 @@ class RemoteCuratedLayoutsTest {
         val finals = GameInfo(id = "6", title = "THE FINALS")
         assertEquals("the_finals", curatedGameTouchProfileFor(finals, emptyList())?.id)
     }
+
+    @Test fun resetRestoresTheLatestRemoteVersionOfAnEditedLayout() {
+        val seeded = AppSettings().ensuringCuratedGameTouchLayouts(valheim, remote(1, 0.5f))
+        val layoutId = seeded.gameTouchLayouts.getValue(key).selectedId!!
+        val edited = seeded.updateTouchLayout(key, layoutId) { it.copy(opacity = 0.3f) }
+            .ensuringCuratedGameTouchLayouts(valheim, remote(2, 0.9f))
+        assertTrue(edited.canResetCuratedGameTouchLayout(valheim, layoutId, remote(2, 0.9f)))
+        val reset = edited.resetCuratedGameTouchLayout(valheim, layoutId, remote(2, 0.9f))
+        val layout = reset.gameTouchLayouts.getValue(key).selected!!
+        assertEquals(0.9f, layout.controls.opacity)
+        assertEquals(2, layout.curatedRevision)
+        assertTrue(!reset.canResetCuratedGameTouchLayout(valheim, layoutId, remote(2, 0.9f)))
+    }
+
+    @Test fun playerLayoutsCannotBeReset() {
+        val settings = AppSettings().ensuringCuratedGameTouchLayouts(valheim, remote(1, 0.5f))
+            .createGameTouchLayout(key, "Mío")
+        val mine = settings.gameTouchLayouts.getValue(key).selectedId!!
+        assertTrue(!settings.canResetCuratedGameTouchLayout(valheim, mine, remote(1, 0.5f)))
+        assertTrue(settings === settings.resetCuratedGameTouchLayout(valheim, mine, remote(1, 0.5f)))
+    }
+
+    @Test fun editFlagSurvivesAppUpdatesThatChangeSerializedDefaults() {
+        val seeded = AppSettings().ensuringCuratedGameTouchLayouts(valheim, remote(1, 0.5f))
+        val layoutId = seeded.gameTouchLayouts.getValue(key).selectedId!!
+        val profile = seeded.gameTouchLayouts.getValue(key)
+        // Simulates a stored layout whose serialized form no longer matches the seed (new fields/defaults).
+        val drifted = seeded.copy(gameTouchLayouts = seeded.gameTouchLayouts + (key to profile.copy(
+            layouts = profile.layouts.map { if (it.id == layoutId) it.copy(controls = it.controls.copy(buttonScale = 1.01f)) else it },
+        )))
+        val updated = drifted.ensuringCuratedGameTouchLayouts(valheim, remote(2, 0.9f))
+        assertEquals(0.9f, updated.gameTouchLayouts.getValue(key).selected!!.controls.opacity)
+    }
+
+    @Test fun remoteMatchersNeedWholeWordsAndCannotStealBuiltinGames() {
+        val sloppy = listOf(RemoteGameTouchProfile("oops", listOf("the"), listOf(
+            RemoteTouchPreset(1, TouchControlPreset("oops_kbm", "Oops", AndroidTouchSettings())),
+        )))
+        assertEquals("the_finals", curatedGameTouchProfileFor(GameInfo(id = "6", title = "THE FINALS"), sloppy)?.id)
+        val ark = remote(1, 0.5f, presetId = "ark_kbm", profileId = "ark", matcher = "ark")
+        assertEquals(null, curatedGameTouchProfileFor(GameInfo(id = "8", title = "Darkest Dungeon"), ark))
+        assertEquals("ark", curatedGameTouchProfileFor(GameInfo(id = "9", title = "ARK: Survival Ascended"), ark)?.id)
+    }
+
+    @Test fun defaultSelectionIsKeptWhenRemoteAddsPresets() {
+        val seeded = AppSettings().ensuringCuratedGameTouchLayouts(valheim, remote(1, 0.5f))
+            .selectGameTouchLayout(key, null)
+        val withExtra = listOf(RemoteGameTouchProfile("valheim", listOf("valheim"), listOf(
+            RemoteTouchPreset(1, TouchControlPreset("valheim_kbm", "Valheim · Teclado", AndroidTouchSettings(opacity = 0.5f))),
+            RemoteTouchPreset(1, TouchControlPreset("valheim_pad", "Valheim · Mando", AndroidTouchSettings())),
+        )))
+        val updated = seeded.ensuringCuratedGameTouchLayouts(valheim, withExtra)
+        assertEquals(2, updated.gameTouchLayouts.getValue(key).layouts.size)
+        assertEquals(null, updated.gameTouchLayouts.getValue(key).selectedId)
+    }
 }

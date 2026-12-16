@@ -45,4 +45,9 @@ class RemoteTouchProfilesTest {
     @Test fun oversizedFileIsRejected() {
         assertNull(parseRemoteTouchProfiles(file(profile()) + " ".repeat(MAX_REMOTE_TOUCH_PROFILES_BYTES)))
     }
+
+    @Test fun twoLetterMatchersAreIgnored() {
+        val text = file("""{"id":"x","titleMatchers":["ow"],"presets":[{"id":"x_kbm","revision":1,"preset":$presetJson}]}""")
+        assertTrue(parseRemoteTouchProfiles(text)!!.isEmpty())
+    }
 }

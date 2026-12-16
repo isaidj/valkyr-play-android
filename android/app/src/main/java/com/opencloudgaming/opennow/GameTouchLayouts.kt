@@ -10,8 +10,8 @@ data class GameTouchLayout(
     val controls: AndroidTouchSettings,
     /** Revision of the curated/remote preset this layout was seeded from (0 = built-in or player-made). */
     val curatedRevision: Int = 0,
-    /** Fingerprint of the controls as seeded; a mismatch means the player edited the layout. */
-    val curatedFingerprint: String = "",
+    /** Set once the player changes a curated layout, so published updates never overwrite it. */
+    val curatedEdited: Boolean = false,
 )
 
 @Serializable
@@ -114,8 +114,10 @@ internal fun AppSettings.updateTouchLayout(
     val profile = gameTouchLayouts[gameKey] ?: return this
     val layout = profile.layouts.firstOrNull { it.id == layoutId } ?: return this
     val next = transform(touchSettingsFor(layout)).normalizedTouchControls()
+    val edited = layout.curatedEdited || (layout.id.startsWith(CURATED_LAYOUT_ID_PREFIX) &&
+        next.withoutDeviceTouchPreferences() != layout.controls.withoutDeviceTouchPreferences())
     val updated = profile.copy(layouts = profile.layouts.map {
-        if (it.id == layoutId) it.copy(controls = next) else it
+        if (it.id == layoutId) it.copy(controls = next, curatedEdited = edited) else it
     })
     return withGameTouchLayouts(gameKey, updated).copy(androidTouch = androidTouch.withDeviceTouchPreferencesFrom(next))
 }
@@ -138,6 +140,11 @@ private fun AppSettings.withGameTouchLayouts(gameKey: String, profile: GameTouch
     copy(gameTouchLayouts = if (profile.layouts.isEmpty()) gameTouchLayouts - gameKey else gameTouchLayouts + (gameKey to profile))
 
 internal const val MAX_GAME_TOUCH_LAYOUT_NAME_LENGTH = 64
+internal const val CURATED_LAYOUT_ID_PREFIX = "curated_"
+
+/** Device-level toggles (enabled, native touch) are not layout edits. */
+internal fun AndroidTouchSettings.withoutDeviceTouchPreferences(): AndroidTouchSettings =
+    withDeviceTouchPreferencesFrom(AndroidTouchSettings())
 
 private fun cleanLayoutName(name: String): String =
     name.filterNot(Char::isISOControl).trim().take(MAX_GAME_TOUCH_LAYOUT_NAME_LENGTH)

@@ -88,6 +88,8 @@ internal fun GameTouchLayoutPicker(
         activeControls = touchSettings,
         defaultControls = defaultControls,
         onReloadRemote = { viewModel.refreshRemoteTouchProfiles(null, manual = true) },
+        canResetLayout = viewModel::canResetCuratedGameTouchLayout,
+        onResetLayout = viewModel::resetCuratedGameTouchLayout,
     )
 }
 
@@ -104,6 +106,8 @@ internal fun GameTouchLayoutPicker(
     activeControls: AndroidTouchSettings = layouts.selected?.controls ?: AndroidTouchSettings(),
     defaultControls: AndroidTouchSettings = AndroidTouchSettings(),
     onReloadRemote: (() -> Unit)? = null,
+    canResetLayout: (String) -> Boolean = { false },
+    onResetLayout: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     var open by rememberSaveable { mutableStateOf(false) }
@@ -251,6 +255,8 @@ internal fun GameTouchLayoutPicker(
             onCreateClick = { name = ""; creating = true },
             onImportClick = { importing = true },
             onReloadRemote = onReloadRemote,
+            canResetLayout = canResetLayout,
+            onResetLayout = onResetLayout,
             onGenerateClick = { generating = true },
             onShare = { target ->
                 val code = target.shareCode()
@@ -292,6 +298,8 @@ private fun GameTouchLayoutStudioDialog(
     onShare: (GameTouchLayout) -> Unit,
     onDeleteClick: (String) -> Unit,
     onReloadRemote: (() -> Unit)? = null,
+    canResetLayout: (String) -> Boolean = { false },
+    onResetLayout: (String) -> Unit = {},
 ) {
     val entries = remember(defaultName, defaultControls, layouts.layouts) {
         listOf(StudioLayoutEntry(null, defaultName, defaultControls)) +
@@ -552,6 +560,11 @@ private fun GameTouchLayoutStudioDialog(
                                 if (targetLayout != null && canImportOrShare) {
                                     OutlinedButton(onClick = { onShare(targetLayout) }) {
                                         Text(stringResource(R.string.game_touch_layout_share))
+                                    }
+                                }
+                                if (targetLayout != null && canResetLayout(targetLayout.id)) {
+                                    OutlinedButton(onClick = { onResetLayout(targetLayout.id) }) {
+                                        Text(stringResource(R.string.remote_touch_profiles_reset_layout))
                                     }
                                 }
                                 if (targetLayout != null) {

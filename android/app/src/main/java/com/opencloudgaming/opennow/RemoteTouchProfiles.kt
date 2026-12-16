@@ -48,7 +48,7 @@ internal fun parseRemoteTouchProfiles(text: String): List<RemoteGameTouchProfile
         val id = profile.string("id")?.takeIf(::isValidRemoteId) ?: return@mapNotNull null
         val matchers = (profile["titleMatchers"] as? JsonArray).orEmpty()
             .mapNotNull { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull()?.trim()?.lowercase() }
-            .filter { it.length in 2..80 }
+            .filter { it.length in 3..80 }
         val presets = (profile["presets"] as? JsonArray).orEmpty().mapNotNull { entry ->
             val item = entry as? JsonObject ?: return@mapNotNull null
             val presetId = item.string("id")?.takeIf(::isValidRemoteId) ?: return@mapNotNull null

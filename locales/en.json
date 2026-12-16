@@ -1100,6 +1100,7 @@
     "game_touch_layout_import": "Import layout",
     "game_touch_layout_import_hint": "Paste a layout code from another player to add it to this game.",
     "remote_touch_profiles_reload": "Recargar desde internet",
+    "remote_touch_profiles_reset_layout": "Volver al original",
     "remote_touch_profiles_updated": "Controles actualizados desde internet (%1$d juegos)",
     "remote_touch_profiles_unchanged": "Los controles de internet ya estaban al día",
     "remote_touch_profiles_failed": "No se pudieron bajar los controles; sigue la última versión buena",

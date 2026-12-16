@@ -2543,6 +2543,15 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    internal fun canResetCuratedGameTouchLayout(layoutId: String): Boolean =
+        settingsStore.settings.value.canResetCuratedGameTouchLayout(screenState.value.streamGame, layoutId)
+
+    /** Discards the player's edits to a curated layout, back to its latest published version. */
+    internal fun resetCuratedGameTouchLayout(layoutId: String) {
+        val game = screenState.value.streamGame
+        settingsStore.update { it.resetCuratedGameTouchLayout(game, layoutId) }
+    }
+
     internal fun addGameTouchLayout(gameKey: String, name: String, controls: AndroidTouchSettings) {
         settingsStore.update { it.addGameTouchLayout(gameKey, name, controls) }
     }
