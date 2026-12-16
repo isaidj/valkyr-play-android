@@ -498,6 +498,11 @@ data class AndroidTouchSettings(
     val joystickDeadZone: Float = DEFAULT_TOUCH_JOYSTICK_DEAD_ZONE,
     /** Auto-hold Left Shift when pushing the WASD stick straight forward (Fortnite-style sprint). */
     val wasdAutoSprint: Boolean = false,
+    /**
+     * Gamepad mode: holds this control while the left stick is pushed nearly all the way forward or
+     * forward-diagonal, so a two-thumb player can run without a run button. None = off.
+     */
+    val gamepadStickSprint: TouchExtraButtonAction = TouchExtraButtonAction.None,
     /** In keyboard mode, dragging empty right-half space holds RMB to rotate camera (MMOs like WoW). */
     val cameraDragHoldsRightMouse: Boolean = false,
     /** Opt-in motion aiming. Kept off for compatibility and to avoid unexpected camera motion. */

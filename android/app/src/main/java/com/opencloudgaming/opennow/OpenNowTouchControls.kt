@@ -139,6 +139,16 @@ internal fun TouchOverlay(
     onAimingChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    // Two-thumb run: pushing the stick far forward holds the profile's run control.
+    val baseClient = client
+    @Suppress("NAME_SHADOWING")
+    val client = remember(baseClient, touch.keyboardModeEnabled, touch.gamepadStickSprint) {
+        if (touch.keyboardModeEnabled || touch.gamepadStickSprint == TouchExtraButtonAction.None) {
+            baseClient
+        } else {
+            StickSprintInput(baseClient, touchExtraButtonBinding(touch.gamepadStickSprint))
+        }
+    }
     var editingButton by remember(layoutEditing) { mutableStateOf<String?>(null) }
     val currentOnAimingChange by rememberUpdatedState(onAimingChange)
     val activeAimSources = remember(client, inputResetKey) { mutableSetOf<String>() }

@@ -105,53 +105,59 @@ class ValheimTouchProfileTest {
             aimZoneSensitivity = 1.2f,
             touchControllerStyle = TouchControllerStyle.Frost,
             touchSkinTint = amber,
-            // Valheim needs no d-pad, stick clicks or View/Menu caps: extras below cover those.
+            // Two thumbs: the left one stays on the stick, so running is the stick pushed far
+            // forward (LB held) and everything held while moving sits under the right thumb.
+            gamepadStickSprint = TouchExtraButtonAction.LeftBumper,
             visibleControlGroups = TouchControlGroup.entries.toSet() -
-                setOf(TouchControlGroup.Dpad, TouchControlGroup.ThumbButtons, TouchControlGroup.MenuButtons),
+                setOf(TouchControlGroup.Dpad, TouchControlGroup.ThumbButtons),
             offsets = AndroidTouchSettings().offsets + mapOf(
                 "lstick_landscape" to TouchOffset(20f, -10f),
                 "lt_landscape" to TouchOffset(0f, 10f),
-                "lb_landscape" to TouchOffset(190f, 40f),
+                "lb_landscape" to TouchOffset(0f, 20f),
                 "rt_landscape" to TouchOffset(-150f, 100f),
                 "rb_landscape" to TouchOffset(-200f, -5f),
                 "face_landscape" to TouchOffset(0f, 0f),
                 "extra1_landscape" to TouchOffset(100f, 178f),
                 "extra2_landscape" to TouchOffset(-140f, 0f),
-                "extra3_landscape" to TouchOffset(-70f, 0f),
-                "extra4_landscape" to TouchOffset(0f, 0f),
+                "extra3_landscape" to TouchOffset(70f, 0f),
+                "extra4_landscape" to TouchOffset(140f, 0f),
                 "extra5_landscape" to TouchOffset(-120f, 160f),
-                "extra6_landscape" to TouchOffset(70f, 0f),
-                "extra7_landscape" to TouchOffset(140f, 0f),
+                "extra6_landscape" to TouchOffset(-70f, 0f),
+                "extra7_landscape" to TouchOffset(0f, 0f),
+                "extra8_landscape" to TouchOffset(62f, 110f),
             ),
             extraButtonActions = listOf(
                 TouchExtraButtonAction.None,
-                TouchExtraButtonAction.Select,
+                TouchExtraButtonAction.DpadLeft,
                 TouchExtraButtonAction.DpadDown,
                 TouchExtraButtonAction.RightStickClick,
                 TouchExtraButtonAction.LeftStickClick,
                 TouchExtraButtonAction.DpadUp,
-                TouchExtraButtonAction.Start,
-                TouchExtraButtonAction.None,
+                TouchExtraButtonAction.DpadRight,
+                TouchExtraButtonAction.LeftTrigger,
             ),
             extraButtonCombos = mapOf(
                 extraButtonComboKey(0) to TouchExtraButtonCombo(listOf(TouchExtraButtonAction.LeftTrigger, TouchExtraButtonAction.B)),
             ),
             buttonAppearances = mapOf(
                 "RT" to TouchButtonAppearance("Atacar", null, TouchButtonShape.Trigger, sizeScale = 1.7f),
-                "LT" to TouchButtonAppearance("Bloquear", null, TouchButtonShape.Trigger, sizeScale = 1.3f),
+                "LT" to TouchButtonAppearance("Bloquear", null, TouchButtonShape.Trigger, sizeScale = 0.9f),
                 "B" to TouchButtonAppearance("Saltar", null),
                 "A" to TouchButtonAppearance("Usar", null),
                 "X" to TouchButtonAppearance("Sentar"),
                 "Y" to TouchButtonAppearance("Inv", null),
-                "LB" to TouchButtonAppearance("Correr", null, toggle = true),
+                "LB" to TouchButtonAppearance("Correr fijo", null, toggle = true, sizeScale = 0.8f),
                 "RB" to TouchButtonAppearance("Ataque 2", null),
+                "◀" to TouchButtonAppearance("Mapa", null),
+                "▶" to TouchButtonAppearance("Menú", null),
                 "extra1" to TouchButtonAppearance("Esquivar", null, TouchButtonShape.Diamond),
-                "extra2" to TouchButtonAppearance("Mapa", null, TouchButtonShape.Rounded),
+                "extra2" to TouchButtonAppearance("◀ Ítem", null, TouchButtonShape.Rounded),
                 "extra3" to TouchButtonAppearance("Poder", null, TouchButtonShape.Rounded),
                 "extra4" to TouchButtonAppearance("Arma", null, TouchButtonShape.Rounded),
                 "extra5" to TouchButtonAppearance("Sigilo", null, TouchButtonShape.Circle),
-                "extra6" to TouchButtonAppearance("Ítem", null, TouchButtonShape.Rounded),
-                "extra7" to TouchButtonAppearance("Menú", null, TouchButtonShape.Rounded),
+                "extra6" to TouchButtonAppearance("Usar ítem", null, TouchButtonShape.Rounded),
+                "extra7" to TouchButtonAppearance("Ítem ▶", null, TouchButtonShape.Rounded),
+                "extra8" to TouchButtonAppearance("Bloquear", null, TouchButtonShape.Circle, sizeScale = 1.2f),
             ),
         )
         return TouchControlPreset(
@@ -164,7 +170,7 @@ class ValheimTouchProfileTest {
         val json = Json { prettyPrint = true }
         fun entry(preset: TouchControlPreset) = buildJsonObject {
             put("id", preset.id)
-            put("revision", if (preset.id == "valheim_gamepad") 2 else 1)
+            put("revision", if (preset.id == "valheim_gamepad") 3 else 1)
             put("preset", json.parseToJsonElement(exportTouchPresetJson(preset)))
         }
         val root = buildJsonObject {
