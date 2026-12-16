@@ -1,8 +1,8 @@
 {
-  "versionCode": 243,
-  "versionName": "2.12.2-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.2-valkyr-play/Valkyr-Play-2.12.2-Android.apk",
-  "sha256": "087dcb1935d702b62ffa21a6fecdeafdc36bdb2476f541cd78b21656e8191378",
-  "sizeBytes": 105227415,
-  "notes": "Valkyr Play Android 2.12.2: nueva llave de firma (V2) compartida entre el Mac y la nube"
+  "versionCode": 244,
+  "versionName": "2.12.3-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.3-valkyr-play/Valkyr-Play-2.12.3-Android.apk",
+  "sha256": "1c49ac49b43ab01999b6e6f312f6ef93a96e303eee5afa44c183ebb2e4cf5038",
+  "sizeBytes": 105292951,
+  "notes": "Merge pull request #1 from isaidj/claude/project-thread-a4rz5x"
 }
