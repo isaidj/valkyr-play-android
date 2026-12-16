@@ -8,6 +8,10 @@ data class GameTouchLayout(
     val id: String,
     val name: String,
     val controls: AndroidTouchSettings,
+    /** Revision of the curated/remote preset this layout was seeded from (0 = built-in or player-made). */
+    val curatedRevision: Int = 0,
+    /** Fingerprint of the controls as seeded; a mismatch means the player edited the layout. */
+    val curatedFingerprint: String = "",
 )
 
 @Serializable

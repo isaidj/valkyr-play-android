@@ -32,7 +32,29 @@ internal data class CuratedGameTouchProfile(
     val titleMatchers: List<String>,
     val primaryPreset: TouchControlPreset,
     val alternatePresets: List<TouchControlPreset> = emptyList(),
+    /** Preset id -> revision for remote presets; built-ins are revision 0 and never replace layouts. */
+    val revisions: Map<String, Int> = emptyMap(),
 )
+
+internal fun RemoteGameTouchProfile.toCuratedProfile(): CuratedGameTouchProfile = CuratedGameTouchProfile(
+    id = id,
+    titleMatchers = titleMatchers,
+    primaryPreset = presets.first().preset,
+    alternatePresets = presets.drop(1).map { it.preset },
+    revisions = presets.associate { it.preset.id to it.revision },
+)
+
+/** Built-in profiles plus the remote ones; a remote profile with a built-in's id replaces it. */
+internal fun curatedGameTouchProfiles(remote: List<RemoteGameTouchProfile>): List<CuratedGameTouchProfile> {
+    val remoteProfiles = remote.map { it.toCuratedProfile() }
+    val remoteIds = remoteProfiles.map { it.id }.toSet()
+    return remoteProfiles + curatedGameTouchProfiles().filterNot { it.id in remoteIds }
+}
+
+/** Device-level toggles (enabled, native touch) are not layout edits, so they are neutralized. */
+internal fun AndroidTouchSettings.curatedFingerprint(): String =
+    exportTouchPresetJson(TouchControlPreset("layout", "layout", withDeviceTouchPreferencesFrom(AndroidTouchSettings())))
+        .hashCode().toUInt().toString(16)
 
 private fun theFinalsHotbarButtons(startIndex: Int): List<KeyboardOverlayButton> = listOf(
     KeyboardOverlayButton("finals_slot_1", "digit_1", layoutIndex = startIndex, relativePosition = TouchOffset(0.32f, 0.92f)),
@@ -758,9 +780,12 @@ internal fun curatedGameTouchProfiles(): List<CuratedGameTouchProfile> = listOf(
     ),
 )
 
-internal fun curatedGameTouchProfileFor(game: GameInfo?): CuratedGameTouchProfile? {
+internal fun curatedGameTouchProfileFor(
+    game: GameInfo?,
+    remote: List<RemoteGameTouchProfile> = RemoteTouchProfiles.profiles.value,
+): CuratedGameTouchProfile? {
     val title = game?.title?.trim()?.lowercase()?.takeIf(String::isNotBlank) ?: return null
-    return curatedGameTouchProfiles().firstOrNull { profile ->
+    return curatedGameTouchProfiles(remote).firstOrNull { profile ->
         profile.titleMatchers.any { matcher ->
             title == matcher ||
                 title.startsWith("$matcher ") ||
@@ -772,19 +797,26 @@ internal fun curatedGameTouchProfileFor(game: GameInfo?): CuratedGameTouchProfil
 }
 
 /**
- * Seeds curated layouts for supported games (THE FINALS, WoW Forever, The Witcher 3, Path of Exile 2)
- * strictly inside `gameTouchLayouts[gameKey]` while keeping global [androidTouch] completely untouched
- * so non-curated games (e.g. Valheim) never inherit another game's controls.
+ * Seeds curated layouts (built-in or from touch-profiles.json) strictly inside
+ * `gameTouchLayouts[gameKey]` while keeping global [androidTouch] untouched, so other games never
+ * inherit them. A layout seeded from a remote preset is replaced when the preset's revision goes
+ * up, unless the player edited it.
  */
-internal fun AppSettings.ensuringCuratedGameTouchLayouts(game: GameInfo?): AppSettings {
+internal fun AppSettings.ensuringCuratedGameTouchLayouts(
+    game: GameInfo?,
+    remote: List<RemoteGameTouchProfile> = RemoteTouchProfiles.profiles.value,
+): AppSettings {
     val gameKey = game?.touchLayoutKey() ?: return this
-    val profile = curatedGameTouchProfileFor(game) ?: return this
+    val profile = curatedGameTouchProfileFor(game, remote) ?: return this
 
     val curatedLayouts = (listOf(profile.primaryPreset) + profile.alternatePresets).map { preset ->
+        val controls = preset.controls.normalizedTouchControls()
         GameTouchLayout(
             id = "curated_${preset.id}",
             name = preset.name,
-            controls = preset.controls.normalizedTouchControls(),
+            controls = controls,
+            curatedRevision = profile.revisions[preset.id] ?: 0,
+            curatedFingerprint = controls.curatedFingerprint(),
         )
     }
     val existing = gameTouchLayouts[gameKey]
@@ -795,16 +827,30 @@ internal fun AppSettings.ensuringCuratedGameTouchLayouts(game: GameInfo?): AppSe
         )
     }
 
-    val existingIds = existing.layouts.map { it.id }.toSet()
-    val hasLegacy = existing.layouts.any { it.id in LEGACY_CURATED_LAYOUT_IDS }
+    val curatedById = curatedLayouts.associateBy { it.id }
+    var replacedAny = false
+    val refreshed = existing.layouts.map { layout ->
+        val next = curatedById[layout.id] ?: return@map layout
+        val unedited = layout.curatedFingerprint.isNotEmpty() &&
+            layout.controls.curatedFingerprint() == layout.curatedFingerprint
+        if (next.curatedRevision > layout.curatedRevision && unedited) {
+            replacedAny = true
+            next
+        } else {
+            layout
+        }
+    }
+    val existingIds = refreshed.map { it.id }.toSet()
+    val hasLegacy = refreshed.any { it.id in LEGACY_CURATED_LAYOUT_IDS }
     val missingCurated = curatedLayouts.filter { it.id !in existingIds }
-    if (!hasLegacy && missingCurated.isEmpty()) return this
+    if (!hasLegacy && missingCurated.isEmpty() && !replacedAny) return this
 
-    val keptUserLayouts = existing.layouts.filterNot { it.id in LEGACY_CURATED_LAYOUT_IDS }
+    val keptUserLayouts = refreshed.filterNot { it.id in LEGACY_CURATED_LAYOUT_IDS }
     val mergedLayouts = keptUserLayouts + missingCurated
     val nextSelectedId = when {
         existing.selectedId in LEGACY_CURATED_LAYOUT_IDS -> curatedLayouts.first().id
         existing.selectedId != null && mergedLayouts.any { it.id == existing.selectedId } -> existing.selectedId
+        missingCurated.isEmpty() && !hasLegacy -> existing.selectedId
         else -> curatedLayouts.first().id
     }
     return copy(
