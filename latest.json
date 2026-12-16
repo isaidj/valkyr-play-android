@@ -1,8 +1,8 @@
 {
-  "versionCode": 241,
-  "versionName": "2.12.0-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.0-valkyr-play/Valkyr-Play-2.12.0-Android.apk",
-  "sha256": "2a588a41aa669bae25639ba915ef25f4978e284054f13aa30c9d5714cecf23b9",
-  "sizeBytes": 105129111,
-  "notes": "Valkyr Play Android 2.12.0: invitada Valkyr Duo con el motor Rust"
+  "versionCode": 243,
+  "versionName": "2.12.2-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.2-valkyr-play/Valkyr-Play-2.12.2-Android.apk",
+  "sha256": "087dcb1935d702b62ffa21a6fecdeafdc36bdb2476f541cd78b21656e8191378",
+  "sizeBytes": 105227415,
+  "notes": "Valkyr Play Android 2.12.2: nueva llave de firma (V2) compartida entre el Mac y la nube"
 }
