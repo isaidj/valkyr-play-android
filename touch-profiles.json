@@ -298,6 +298,7 @@
                             "aimZoneSensitivity": 1.0,
                             "joystickDeadZone": 0.05,
                             "wasdAutoSprint": false,
+                            "gamepadStickSprint": "None",
                             "cameraDragHoldsRightMouse": false,
                             "gyroscopeEnabled": false,
                             "gyroscopeOnlyWhileAiming": false,
@@ -688,7 +689,7 @@
                 },
                 {
                     "id": "valheim_gamepad",
-                    "revision": 2,
+                    "revision": 3,
                     "preset": {
                         "format": "opennow-touch",
                         "version": 1,
@@ -760,17 +761,18 @@
                                 "FaceButtons",
                                 "LeftStick",
                                 "RightStick",
-                                "ShoulderButtons"
+                                "ShoulderButtons",
+                                "MenuButtons"
                             ],
                             "extraButtonActions": [
                                 "None",
-                                "Select",
+                                "DpadLeft",
                                 "DpadDown",
                                 "RightStickClick",
                                 "LeftStickClick",
                                 "DpadUp",
-                                "Start",
-                                "None"
+                                "DpadRight",
+                                "LeftTrigger"
                             ],
                             "extraButtonCombos": {
                                 "1": {
@@ -787,6 +789,7 @@
                             "aimZoneSensitivity": 1.2,
                             "joystickDeadZone": 0.05,
                             "wasdAutoSprint": false,
+                            "gamepadStickSprint": "LeftBumper",
                             "cameraDragHoldsRightMouse": false,
                             "gyroscopeEnabled": false,
                             "gyroscopeOnlyWhileAiming": false,
@@ -828,8 +831,8 @@
                                     "y": -5.0
                                 },
                                 "lb_landscape": {
-                                    "x": 190.0,
-                                    "y": 40.0
+                                    "x": 0.0,
+                                    "y": 20.0
                                 },
                                 "face_landscape": {
                                     "x": 0.0,
@@ -856,11 +859,11 @@
                                     "y": 0.0
                                 },
                                 "extra3_landscape": {
-                                    "x": -70.0,
+                                    "x": 70.0,
                                     "y": 0.0
                                 },
                                 "extra4_landscape": {
-                                    "x": 0.0,
+                                    "x": 140.0,
                                     "y": 0.0
                                 },
                                 "extra5_landscape": {
@@ -868,16 +871,16 @@
                                     "y": 160.0
                                 },
                                 "extra6_landscape": {
-                                    "x": 70.0,
+                                    "x": -70.0,
                                     "y": 0.0
                                 },
                                 "extra7_landscape": {
-                                    "x": 140.0,
+                                    "x": 0.0,
                                     "y": 0.0
                                 },
                                 "extra8_landscape": {
-                                    "x": 84.0,
-                                    "y": 56.0
+                                    "x": 62.0,
+                                    "y": 110.0
                                 },
                                 "extra1_portrait": {
                                     "x": -84.0,
@@ -951,7 +954,7 @@
                                     "icon": null,
                                     "shape": "Trigger",
                                     "toggle": false,
-                                    "sizeScale": 1.3,
+                                    "sizeScale": 0.9,
                                     "aimOnDrag": null,
                                     "customIcon": null
                                 },
@@ -992,16 +995,34 @@
                                     "customIcon": null
                                 },
                                 "LB": {
-                                    "label": "Correr",
+                                    "label": "Correr fijo",
                                     "icon": null,
                                     "shape": "Theme",
                                     "toggle": true,
-                                    "sizeScale": 1.0,
+                                    "sizeScale": 0.8,
                                     "aimOnDrag": null,
                                     "customIcon": null
                                 },
                                 "RB": {
                                     "label": "Ataque 2",
+                                    "icon": null,
+                                    "shape": "Theme",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "◀": {
+                                    "label": "Mapa",
+                                    "icon": null,
+                                    "shape": "Theme",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "▶": {
+                                    "label": "Menú",
                                     "icon": null,
                                     "shape": "Theme",
                                     "toggle": false,
@@ -1019,7 +1040,7 @@
                                     "customIcon": null
                                 },
                                 "extra2": {
-                                    "label": "Mapa",
+                                    "label": "◀ Ítem",
                                     "icon": null,
                                     "shape": "Rounded",
                                     "toggle": false,
@@ -1055,7 +1076,7 @@
                                     "customIcon": null
                                 },
                                 "extra6": {
-                                    "label": "Ítem",
+                                    "label": "Usar ítem",
                                     "icon": null,
                                     "shape": "Rounded",
                                     "toggle": false,
@@ -1064,11 +1085,20 @@
                                     "customIcon": null
                                 },
                                 "extra7": {
-                                    "label": "Menú",
+                                    "label": "Ítem ▶",
                                     "icon": null,
                                     "shape": "Rounded",
                                     "toggle": false,
                                     "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "extra8": {
+                                    "label": "Bloquear",
+                                    "icon": null,
+                                    "shape": "Circle",
+                                    "toggle": false,
+                                    "sizeScale": 1.2,
                                     "aimOnDrag": null,
                                     "customIcon": null
                                 }
