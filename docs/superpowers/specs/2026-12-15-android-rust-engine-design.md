@@ -221,3 +221,13 @@ Cambios al diseño:
   por ahora (YAGNI): no aporta nada que el clásico no tenga.
 - Fase 4: `duo_tap` se alimenta en el punto donde el motor entrega frames comprimidos a Kotlin, así
   que el reenvío Duo es independiente del transporte.
+
+## Estado (2026-12-16)
+
+- Fases 1–2: hechas (escritorio `opennow-media-types` + `opennow-duo`; Android 2.9.0).
+- Fase 3 (Revisión 1, NVST compartido + una sola librería): hecha, Android 2.10.0.
+- Fase 4 (anfitrión Duo sin recodificar en el motor): hecha, Android 2.11.0. Gate de equivalencia del
+  input: 116 idénticos, 10 aceptados (scan code), 0 inesperados.
+- Fase 5 (invitada Duo en el motor): hecha, Android 2.12.0.
+- Fase 6 (Rust predeterminado): **pendiente de validación del usuario en dispositivo**, como pide
+  este diseño. Todo lo anterior está verificado por tests y CI, no en un teléfono real.
