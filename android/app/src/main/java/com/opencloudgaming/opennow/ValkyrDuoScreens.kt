@@ -51,6 +51,10 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
@@ -242,6 +246,30 @@ internal fun ValkyrDuoGuestScreen(
     var touchRx by remember { mutableIntStateOf(0) }
     var touchRy by remember { mutableIntStateOf(0) }
 
+    // Per-game touch profiles from touch-profiles.json; the guest can use the gamepad ones.
+    val remoteTouchProfiles by RemoteTouchProfiles.profiles.collectAsState()
+    LaunchedEffect(Unit) {
+        RemoteTouchProfiles.loadCached(context)
+        RemoteTouchProfiles.refresh(context, bypassCache = false)
+    }
+    val guestGameTitle = state.duo.gameTitle
+    val guestTouchPresets = remember(guestGameTitle, remoteTouchProfiles) {
+        duoGuestTouchPresets(guestGameTitle, remoteTouchProfiles)
+    }
+    val guestHasKeyboardPresets = remember(guestGameTitle, remoteTouchProfiles) {
+        duoGuestHasKeyboardPresets(guestGameTitle, remoteTouchProfiles)
+    }
+    var guestSavedPresetId by remember(guestGameTitle) {
+        mutableStateOf(DuoGuestTouchChoiceStore.load(context, guestGameTitle))
+    }
+    val guestSelectedPresetId = duoGuestSelectedPresetId(guestTouchPresets, guestSavedPresetId)
+    val guestSelectedPreset = guestTouchPresets.firstOrNull { it.id == guestSelectedPresetId }
+    val guestSelectedControls = remember(guestSelectedPreset) {
+        guestSelectedPreset?.controls?.normalizedTouchControls()
+    }
+    var touchProfileMenuOpen by remember { mutableStateOf(false) }
+    val guestTouchScope = rememberCoroutineScope()
+
     var physButtons by remember { mutableIntStateOf(0) }
     var physLt by remember { mutableIntStateOf(0) }
     var physRt by remember { mutableIntStateOf(0) }
@@ -381,6 +409,21 @@ internal fun ValkyrDuoGuestScreen(
             ),
         )
     }
+
+    val guestProfileInput = remember {
+        DuoGuestTouchInput { snap ->
+            touchButtons = snap.buttons
+            touchLt = snap.leftTrigger
+            touchRt = snap.rightTrigger
+            touchLx = snap.leftStickX
+            touchLy = snap.leftStickY
+            touchRx = snap.rightStickX
+            touchRy = snap.rightStickY
+            publishMergedGamepad()
+        }
+    }
+    // Switching profiles must not leave a button held down from the old one.
+    LaunchedEffect(guestSelectedPresetId) { guestProfileInput.reset() }
 
     // Periodic keepalive loop so held sticks never trip Host's 1.5s watchdog
     LaunchedEffect(state.connected, state.canControl) {
@@ -978,7 +1021,19 @@ internal fun ValkyrDuoGuestScreen(
         )
 
         // Built-in Responsive Touch Gamepad (Xbox Color-Coded + Dynamic Sticks)
-        if (touchControlsVisible && !laserMode) {
+        if (touchControlsVisible && !laserMode && guestSelectedControls != null) {
+            TouchOverlay(
+                client = guestProfileInput,
+                mouseOutput = DuoGuestNoMouseOutput,
+                touch = guestSelectedControls,
+                onButtonTone = {},
+                layoutEditing = false,
+                onSaveAllOffsets = {},
+                onButtonAppearanceChange = { _, _ -> },
+                inputResetKey = guestSelectedPresetId,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (touchControlsVisible && !laserMode) {
             ValkyrDuoGuestTouchGamepad(
                 onButtonChange = { mask, down ->
                     touchButtons = if (down) (touchButtons or mask) else (touchButtons and mask.inv())
@@ -1061,6 +1116,58 @@ internal fun ValkyrDuoGuestScreen(
                         border = Color.White.copy(alpha = 0.4f),
                         onClick = { client.panicHandoff() },
                     )
+                }
+                Box {
+                    DuoHudChip(
+                        label = guestSelectedPreset?.name?.substringAfter("· ", guestSelectedPreset.name) ?: "Controles",
+                        icon = Icons.Rounded.SportsEsports,
+                        bg = Color(0xBB111626),
+                        border = Color.White.copy(alpha = 0.2f),
+                        onClick = { touchProfileMenuOpen = true },
+                    )
+                    DropdownMenu(expanded = touchProfileMenuOpen, onDismissRequest = { touchProfileMenuOpen = false }) {
+                        guestTouchPresets.forEach { preset ->
+                            DropdownMenuItem(
+                                text = { Text((if (preset.id == guestSelectedPresetId) "● " else "○ ") + preset.name) },
+                                onClick = {
+                                    DuoGuestTouchChoiceStore.save(context, guestGameTitle, preset.id)
+                                    guestSavedPresetId = preset.id
+                                    touchControlsVisible = true
+                                    touchProfileMenuOpen = false
+                                },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text((if (guestSelectedPresetId == DUO_GUEST_CLASSIC_PAD_ID) "● " else "○ ") + "Mando Valkyr (clásico)") },
+                            onClick = {
+                                DuoGuestTouchChoiceStore.save(context, guestGameTitle, DUO_GUEST_CLASSIC_PAD_ID)
+                                guestSavedPresetId = DUO_GUEST_CLASSIC_PAD_ID
+                                touchControlsVisible = true
+                                touchProfileMenuOpen = false
+                            },
+                        )
+                        if (guestHasKeyboardPresets) {
+                            DropdownMenuItem(
+                                text = { Text("Perfiles de teclado: llegan pronto", color = Color(0xFF98A2BD)) },
+                                enabled = false,
+                                onClick = {},
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("⟳ Recargar desde internet") },
+                            onClick = {
+                                touchProfileMenuOpen = false
+                                guestTouchScope.launch {
+                                    val result = RemoteTouchProfiles.refresh(context, bypassCache = true)
+                                    val msg = when (result) {
+                                        is RemoteTouchRefreshResult.Failed -> "No se pudieron recargar los controles."
+                                        else -> "Controles recargados desde internet."
+                                    }
+                                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                        )
+                    }
                 }
                 DuoHudChip(
                     label = "",
@@ -1958,4 +2065,17 @@ internal fun ValkyrDuoHostDialog(
             }
         }
     }
+}
+
+/** The guest sends gamepad input only; profile mouse output goes nowhere. */
+private object DuoGuestNoMouseOutput : TouchMouseOutput {
+    override val settings: StreamSettings = StreamSettings()
+    override fun setTouchMouseButton(pressed: Boolean): Boolean = false
+    override fun setDirectClickMouseButton(pressed: Boolean): Boolean = false
+    override fun sendDirectClickMousePosition(position: AbsoluteMousePosition): Boolean = false
+    override fun sendDirectClickMouseClick(position: AbsoluteMousePosition) = Unit
+    override fun sendRawMouseMove(dx: Int, dy: Int): Boolean = false
+    override fun sendTouchMouseClick() = Unit
+    override fun sendTouchMouseRightClick() = Unit
+    override fun sendTouchMouseWheel(delta: Int) = Unit
 }

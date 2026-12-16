@@ -794,8 +794,14 @@ internal fun curatedGameTouchProfiles(): List<CuratedGameTouchProfile> = listOf(
 internal fun curatedGameTouchProfileFor(
     game: GameInfo?,
     remote: List<RemoteGameTouchProfile> = RemoteTouchProfiles.profiles.value,
+): CuratedGameTouchProfile? = curatedGameTouchProfileForTitle(game?.title, remote)
+
+/** Same lookup by bare title, for the Duo guest that only knows the host's game name. */
+internal fun curatedGameTouchProfileForTitle(
+    gameTitle: String?,
+    remote: List<RemoteGameTouchProfile> = RemoteTouchProfiles.profiles.value,
 ): CuratedGameTouchProfile? {
-    val title = game?.title?.trim()?.lowercase()?.takeIf(String::isNotBlank) ?: return null
+    val title = gameTitle?.trim()?.lowercase()?.takeIf(String::isNotBlank) ?: return null
     val matches = curatedProfileMatches(remote.map { it.id }.toSet())
     return curatedGameTouchProfiles(remote).firstOrNull { matches(it, title) }
 }
