@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -86,6 +87,7 @@ internal fun GameTouchLayoutPicker(
         hudBase = touchSettings.takeIf { keyboardOverlayActive },
         activeControls = touchSettings,
         defaultControls = defaultControls,
+        onReloadRemote = { viewModel.refreshRemoteTouchProfiles(null, manual = true) },
     )
 }
 
@@ -101,6 +103,7 @@ internal fun GameTouchLayoutPicker(
     hudBase: AndroidTouchSettings? = null,
     activeControls: AndroidTouchSettings = layouts.selected?.controls ?: AndroidTouchSettings(),
     defaultControls: AndroidTouchSettings = AndroidTouchSettings(),
+    onReloadRemote: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var open by rememberSaveable { mutableStateOf(false) }
@@ -247,6 +250,7 @@ internal fun GameTouchLayoutPicker(
             },
             onCreateClick = { name = ""; creating = true },
             onImportClick = { importing = true },
+            onReloadRemote = onReloadRemote,
             onGenerateClick = { generating = true },
             onShare = { target ->
                 val code = target.shareCode()
@@ -287,6 +291,7 @@ private fun GameTouchLayoutStudioDialog(
     onGenerateClick: () -> Unit,
     onShare: (GameTouchLayout) -> Unit,
     onDeleteClick: (String) -> Unit,
+    onReloadRemote: (() -> Unit)? = null,
 ) {
     val entries = remember(defaultName, defaultControls, layouts.layouts) {
         listOf(StudioLayoutEntry(null, defaultName, defaultControls)) +
@@ -356,6 +361,16 @@ private fun GameTouchLayoutStudioDialog(
                             Icon(Icons.Rounded.FileDownload, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(stringResource(R.string.game_touch_layout_import), fontSize = 12.sp)
+                        }
+                    }
+                    if (onReloadRemote != null) {
+                        OutlinedButton(
+                            onClick = onReloadRemote,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.remote_touch_profiles_reload), fontSize = 12.sp)
                         }
                     }
                     IconButton(onClick = onDismiss) {

@@ -654,6 +654,8 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     private var catalogLoadFailed = false
 
     init {
+        RemoteTouchProfiles.loadCached(application)
+        viewModelScope.launch { RemoteTouchProfiles.refresh(application) }
         viewModelScope.launch {
             settingsStore.settings.collect { next ->
                 _state.update { it.copy(settings = next) }
@@ -2519,6 +2521,26 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     internal fun ensureCuratedGameTouchLayouts(game: GameInfo?) {
         if (game == null) return
         settingsStore.update { it.ensuringCuratedGameTouchLayouts(game) }
+    }
+
+    /**
+     * Pulls touch-profiles.json again and reapplies it to [game]'s layouts. [manual] reloads skip
+     * GitHub's CDN cache and report the result, so an edited layout can be tried mid-stream.
+     */
+    internal fun refreshRemoteTouchProfiles(game: GameInfo?, manual: Boolean = false) {
+        viewModelScope.launch {
+            val result = RemoteTouchProfiles.refresh(getApplication(), bypassCache = manual)
+            ensureCuratedGameTouchLayouts(game ?: screenState.value.streamGame)
+            if (manual) {
+                val app = getApplication<Application>()
+                val message = when (result) {
+                    is RemoteTouchRefreshResult.Updated -> app.getString(R.string.remote_touch_profiles_updated, result.profileCount)
+                    RemoteTouchRefreshResult.Unchanged -> app.getString(R.string.remote_touch_profiles_unchanged)
+                    RemoteTouchRefreshResult.Failed -> app.getString(R.string.remote_touch_profiles_failed)
+                }
+                Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     internal fun addGameTouchLayout(gameKey: String, name: String, controls: AndroidTouchSettings) {

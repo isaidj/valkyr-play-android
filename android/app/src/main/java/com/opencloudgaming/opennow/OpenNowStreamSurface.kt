@@ -125,6 +125,7 @@ internal fun StreamScreen(
     val gameLayoutKey = game?.touchLayoutKey()
     LaunchedEffect(gameLayoutKey) {
         viewModel.ensureCuratedGameTouchLayouts(game)
+        viewModel.refreshRemoteTouchProfiles(game)
     }
     val gameLayouts = state.settings.gameTouchLayouts[gameLayoutKey]
     val activeTouchLayout = gameLayouts?.selected
