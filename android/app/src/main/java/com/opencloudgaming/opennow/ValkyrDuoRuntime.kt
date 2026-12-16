@@ -156,6 +156,9 @@ internal class ValkyrDuoGuestClient(
 ) {
     @Volatile private var rustMedia: RustDuoGuestMedia? = null
     private val rustActive: Boolean get() = rustMedia != null
+    val dice = DuoDiceSession()
+    /** Dice need the engine's referee (Rust guest and Rust host). */
+    val diceAvailable: Boolean get() = rustActive
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val httpClient = OkHttpClient.Builder()
@@ -296,6 +299,7 @@ internal class ValkyrDuoGuestClient(
     }
 
     fun disconnect() {
+        dice.reset()
         rustMedia?.let { media ->
             rustCommand(RustDuoGuestCommands.simple("leave"))
             runCatching { RustDuoGuestBridge.stop() }
@@ -735,6 +739,15 @@ internal class ValkyrDuoGuestClient(
         sendControl(ValkyrDuoProtocol.encodeRequestControl("${_state.value.nickname} pide el mando"))
     }
 
+    fun requestDice() {
+        if (rustActive) rustCommand(RustDuoGuestCommands.simple("dice") { put("op", "request") })
+    }
+
+    /** A command built by the dice page (see [DuoDiceOverlay]). */
+    fun diceCommand(json: String) {
+        if (rustActive) rustCommand(json)
+    }
+
     fun panicHandoff() {
         if (rustActive) {
             rustCommand(RustDuoGuestCommands.simple("panic-handoff") { put("reason", "salvame") })
@@ -809,6 +822,10 @@ internal class ValkyrDuoGuestClient(
 
     private fun onRustEvent(json: String) {
         val event = ValkyrDuoProtocol.parseJsonObject(json) ?: return
+        if (event["event"]?.jsonPrimitive?.contentOrNull == "dice") {
+            dice.onEngineEvent(event)
+            return
+        }
         _state.update { it.withRustGuestEvent(event, SystemClock.elapsedRealtime()) { nextPingId.getAndIncrement() } }
         if (event["event"]?.jsonPrimitive?.contentOrNull == "banner") {
             bannerJob?.cancel()
@@ -842,6 +859,8 @@ internal class ValkyrDuoHostClient(
     private val useRustHost: () -> Boolean = { false },
 ) : VideoSink {
     @Volatile private var rustActive = false
+    val dice = DuoDiceSession()
+    val diceAvailable: Boolean get() = rustActive
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val httpClient = OkHttpClient.Builder()
@@ -958,6 +977,7 @@ internal class ValkyrDuoHostClient(
     }
 
     private fun handleStopInternal(error: String) {
+        dice.reset()
         if (rustActive) {
             rustActive = false
             RustDuoHostLink.active = false
@@ -1056,6 +1076,15 @@ internal class ValkyrDuoHostClient(
         } else {
             showBanner("🎮 Tu turno · ${d.hostChar.ifBlank { d.hostName }}", "#10B981")
         }
+    }
+
+    fun openDice() {
+        if (rustActive) rustCommand(RustDuoCommands.simple("dice") { put("op", "open") })
+    }
+
+    /** A command built by the dice page (see [DuoDiceOverlay]). */
+    fun diceCommand(json: String) {
+        if (rustActive) rustCommand(json)
     }
 
     fun toggleTurn() {
@@ -1190,6 +1219,10 @@ internal class ValkyrDuoHostClient(
     @androidx.annotation.Keep
     fun onDuoEvent(json: String) {
         val event = ValkyrDuoProtocol.parseJsonObject(json) ?: return
+        if (event["event"]?.jsonPrimitive?.contentOrNull == "dice") {
+            dice.onEngineEvent(event)
+            return
+        }
         val before = _state.value
         _state.update { it.withRustDuoEvent(event, SystemClock.elapsedRealtime()) { nextPingId.getAndIncrement() } }
         val after = _state.value

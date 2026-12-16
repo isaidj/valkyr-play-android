@@ -1108,6 +1108,14 @@ internal fun ValkyrDuoGuestScreen(
                         onClick = { client.requestControl() },
                     )
                 }
+                if (state.hostConnected && client.diceAvailable) {
+                    DuoHudChip(
+                        label = "🎲",
+                        bg = ValkyrAmber.copy(alpha = 0.35f),
+                        border = ValkyrAmber,
+                        onClick = { client.requestDice() },
+                    )
+                }
                 if (state.hostConnected && state.duo.mode == DuoMode.Relay && state.duo.turn == DuoTurn.Guest) {
                     DuoHudChip(
                         label = "¡Sálvame!",
@@ -1218,6 +1226,14 @@ internal fun ValkyrDuoGuestScreen(
                 onLeave = { statsOpen = false; confirmExit = true },
             )
         }
+
+        DuoDiceOverlay(
+            session = client.dice,
+            role = "guest",
+            hostName = state.duo.hostName.ifBlank { "Anfitrión" },
+            guestName = state.nickname,
+            onCommand = client::diceCommand,
+        )
     }
 }
 
@@ -1625,6 +1641,14 @@ internal fun ValkyrDuoHostInStreamOverlay(
                     onClick = { hostClient.toggleTurn() },
                 )
             }
+            if (state.guestConnected && hostClient.diceAvailable) {
+                DuoHudChip(
+                    label = "🎲 Dados",
+                    bg = ValkyrAmber.copy(alpha = 0.35f),
+                    border = ValkyrAmber.copy(alpha = 0.8f),
+                    onClick = { hostClient.openDice() },
+                )
+            }
             DuoHudChip(
                 label = "",
                 icon = Icons.Rounded.MyLocation,
@@ -1671,6 +1695,14 @@ internal fun ValkyrDuoHostInStreamOverlay(
                 }
             }
         }
+
+        DuoDiceOverlay(
+            session = hostClient.dice,
+            role = "host",
+            hostName = state.duo.hostName,
+            guestName = state.guestName.ifBlank { "Invitado" },
+            onCommand = hostClient::diceCommand,
+        )
     }
 }
 
