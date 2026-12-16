@@ -1,0 +1,1085 @@
+{
+    "format": "valkyr-touch-profiles",
+    "version": 1,
+    "settings": {},
+    "profiles": [
+        {
+            "id": "valheim",
+            "titleMatchers": [
+                "valheim"
+            ],
+            "presets": [
+                {
+                    "id": "valheim_kbm",
+                    "revision": 1,
+                    "preset": {
+                        "format": "opennow-touch",
+                        "version": 1,
+                        "name": "Valheim · Teclado",
+                        "genre": "Survival",
+                        "description": "Stick dinámico WASD, barra 1–8 sobre la del juego, Atacar/Bloquear con arrastre de cámara, Esquivar (bloquear+saltar) y rueda para girar piezas",
+                        "controls": {
+                            "enabled": true,
+                            "mousePad": true,
+                            "mouseWithTouchController": true,
+                            "keyboardModeEnabled": true,
+                            "keyboardButtons": [
+                                {
+                                    "id": "vh_slot_1",
+                                    "actionId": "digit_1",
+                                    "layoutIndex": 7,
+                                    "relativePosition": {
+                                        "x": 0.03,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_slot_2",
+                                    "actionId": "digit_2",
+                                    "layoutIndex": 8,
+                                    "relativePosition": {
+                                        "x": 0.07,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_slot_3",
+                                    "actionId": "digit_3",
+                                    "layoutIndex": 9,
+                                    "relativePosition": {
+                                        "x": 0.11,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_slot_4",
+                                    "actionId": "digit_4",
+                                    "layoutIndex": 10,
+                                    "relativePosition": {
+                                        "x": 0.14999999,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_slot_5",
+                                    "actionId": "digit_5",
+                                    "layoutIndex": 11,
+                                    "relativePosition": {
+                                        "x": 0.19,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_slot_6",
+                                    "actionId": "digit_6",
+                                    "layoutIndex": 12,
+                                    "relativePosition": {
+                                        "x": 0.22999999,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_slot_7",
+                                    "actionId": "digit_7",
+                                    "layoutIndex": 13,
+                                    "relativePosition": {
+                                        "x": 0.26999998,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_slot_8",
+                                    "actionId": "digit_8",
+                                    "layoutIndex": 14,
+                                    "relativePosition": {
+                                        "x": 0.31,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_inventory",
+                                    "actionId": "tab",
+                                    "layoutIndex": 15,
+                                    "relativePosition": {
+                                        "x": 0.38,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_map",
+                                    "actionId": "letter_m",
+                                    "layoutIndex": 16,
+                                    "relativePosition": {
+                                        "x": 0.45,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_sheathe",
+                                    "actionId": "letter_r",
+                                    "layoutIndex": 17,
+                                    "relativePosition": {
+                                        "x": 0.52,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_power",
+                                    "actionId": "letter_f",
+                                    "layoutIndex": 18,
+                                    "relativePosition": {
+                                        "x": 0.59,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_sit",
+                                    "actionId": "letter_x",
+                                    "layoutIndex": 19,
+                                    "relativePosition": {
+                                        "x": 0.66,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_emote",
+                                    "actionId": "letter_t",
+                                    "layoutIndex": 20,
+                                    "relativePosition": {
+                                        "x": 0.73,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_menu",
+                                    "actionId": "escape",
+                                    "layoutIndex": 21,
+                                    "relativePosition": {
+                                        "x": 0.8,
+                                        "y": 0.07
+                                    }
+                                },
+                                {
+                                    "id": "vh_run",
+                                    "actionId": "shift_left",
+                                    "layoutIndex": 22,
+                                    "relativePosition": {
+                                        "x": 0.06,
+                                        "y": 0.44
+                                    }
+                                },
+                                {
+                                    "id": "vh_sneak",
+                                    "actionId": "ctrl_left",
+                                    "layoutIndex": 23,
+                                    "relativePosition": {
+                                        "x": 0.06,
+                                        "y": 0.63
+                                    }
+                                },
+                                {
+                                    "id": "vh_autorun",
+                                    "actionId": "letter_q",
+                                    "layoutIndex": 24,
+                                    "relativePosition": {
+                                        "x": 0.16,
+                                        "y": 0.3
+                                    }
+                                },
+                                {
+                                    "id": "vh_attack",
+                                    "actionId": "mouse_left",
+                                    "layoutIndex": 25,
+                                    "relativePosition": {
+                                        "x": 0.88,
+                                        "y": 0.73
+                                    }
+                                },
+                                {
+                                    "id": "vh_block",
+                                    "actionId": "mouse_right",
+                                    "layoutIndex": 26,
+                                    "relativePosition": {
+                                        "x": 0.755,
+                                        "y": 0.87
+                                    }
+                                },
+                                {
+                                    "id": "vh_jump",
+                                    "actionId": "space",
+                                    "layoutIndex": 27,
+                                    "relativePosition": {
+                                        "x": 0.95,
+                                        "y": 0.55
+                                    }
+                                },
+                                {
+                                    "id": "vh_dodge",
+                                    "actionId": "combo:mouse_right+space",
+                                    "layoutIndex": 28,
+                                    "relativePosition": {
+                                        "x": 0.845,
+                                        "y": 0.48
+                                    }
+                                },
+                                {
+                                    "id": "vh_secondary",
+                                    "actionId": "mouse_middle",
+                                    "layoutIndex": 29,
+                                    "relativePosition": {
+                                        "x": 0.945,
+                                        "y": 0.36
+                                    }
+                                },
+                                {
+                                    "id": "vh_use",
+                                    "actionId": "letter_e",
+                                    "layoutIndex": 30,
+                                    "relativePosition": {
+                                        "x": 0.63,
+                                        "y": 0.89
+                                    }
+                                },
+                                {
+                                    "id": "vh_rotate_left",
+                                    "actionId": "wheel_down",
+                                    "layoutIndex": 31,
+                                    "relativePosition": {
+                                        "x": 0.46,
+                                        "y": 0.9
+                                    }
+                                },
+                                {
+                                    "id": "vh_rotate_right",
+                                    "actionId": "wheel_up",
+                                    "layoutIndex": 32,
+                                    "relativePosition": {
+                                        "x": 0.53,
+                                        "y": 0.9
+                                    }
+                                }
+                            ],
+                            "opacity": 0.78,
+                            "buttonBackgroundOpacity": 0.62,
+                            "scale": 1.0,
+                            "buttonScale": 1.102468,
+                            "stickScale": 1.0,
+                            "faceButtonScale": 1.0,
+                            "dpadScale": 1.0,
+                            "shoulderButtonScale": 1.0,
+                            "centerButtonScale": 1.0,
+                            "leftStickScale": 1.12,
+                            "rightStickScale": 1.0,
+                            "stickKnobScale": 0.44,
+                            "visibleControlGroups": [
+                                "FaceButtons",
+                                "Dpad",
+                                "LeftStick",
+                                "RightStick",
+                                "ShoulderButtons",
+                                "ThumbButtons",
+                                "MenuButtons"
+                            ],
+                            "extraButtonActions": [
+                                "Guide",
+                                "None",
+                                "None",
+                                "None",
+                                "None",
+                                "None",
+                                "None",
+                                "None"
+                            ],
+                            "extraButtonCombos": {},
+                            "extraButtonScale": 1.0,
+                            "joystickMode": "Dynamic",
+                            "aimMode": "LockJoystick",
+                            "aimZoneScale": 1.0,
+                            "aimZoneSensitivity": 1.0,
+                            "joystickDeadZone": 0.05,
+                            "wasdAutoSprint": false,
+                            "cameraDragHoldsRightMouse": false,
+                            "gyroscopeEnabled": false,
+                            "gyroscopeOnlyWhileAiming": false,
+                            "gyroscopeSensitivity": 1.0,
+                            "gyroscopeDeadZone": 0.035,
+                            "gyroscopeSmoothing": 0.35,
+                            "gyroscopeInvertHorizontal": false,
+                            "gyroscopeInvertVertical": false,
+                            "edgePaddingDp": 14.0,
+                            "bottomPaddingDp": 10.0,
+                            "leftOffsetXDp": 0.0,
+                            "leftOffsetYDp": 0.0,
+                            "rightOffsetXDp": 0.0,
+                            "rightOffsetYDp": 0.0,
+                            "mouseDirectClick": false,
+                            "mouseButtonDragEnabled": true,
+                            "experimentalSlideDirectClick": false,
+                            "nativeTouchMode": "Auto",
+                            "nativeTouchOptedIn": true,
+                            "offsets": {
+                                "lstick_landscape": {
+                                    "x": -67.02336,
+                                    "y": 1.4236208
+                                },
+                                "l3_landscape": {
+                                    "x": -159.65048,
+                                    "y": 119.79623
+                                },
+                                "lt_landscape": {
+                                    "x": 32.63997,
+                                    "y": -52.50644
+                                },
+                                "dpad_landscape": {
+                                    "x": 47.38254,
+                                    "y": -131.70163
+                                },
+                                "rb_landscape": {
+                                    "x": -124.94213,
+                                    "y": -107.18774
+                                },
+                                "lb_landscape": {
+                                    "x": 119.051155,
+                                    "y": -100.54266
+                                },
+                                "face_landscape": {
+                                    "x": -20.225464,
+                                    "y": -132.01855
+                                },
+                                "rstick_landscape": {
+                                    "x": 96.44574,
+                                    "y": -7.9870353
+                                },
+                                "r3_landscape": {
+                                    "x": 191.65938,
+                                    "y": 125.07891
+                                },
+                                "rt_landscape": {
+                                    "x": -30.344517,
+                                    "y": -57.420998
+                                },
+                                "extra1_landscape": {
+                                    "x": -84.0,
+                                    "y": 0.0
+                                },
+                                "extra2_landscape": {
+                                    "x": -28.0,
+                                    "y": 0.0
+                                },
+                                "extra3_landscape": {
+                                    "x": 28.0,
+                                    "y": 0.0
+                                },
+                                "extra4_landscape": {
+                                    "x": 84.0,
+                                    "y": 0.0
+                                },
+                                "extra5_landscape": {
+                                    "x": -84.0,
+                                    "y": 56.0
+                                },
+                                "extra6_landscape": {
+                                    "x": -28.0,
+                                    "y": 56.0
+                                },
+                                "extra7_landscape": {
+                                    "x": 28.0,
+                                    "y": 56.0
+                                },
+                                "extra8_landscape": {
+                                    "x": 84.0,
+                                    "y": 56.0
+                                },
+                                "extra1_portrait": {
+                                    "x": -84.0,
+                                    "y": 0.0
+                                },
+                                "extra2_portrait": {
+                                    "x": -28.0,
+                                    "y": 0.0
+                                },
+                                "extra3_portrait": {
+                                    "x": 28.0,
+                                    "y": 0.0
+                                },
+                                "extra4_portrait": {
+                                    "x": 84.0,
+                                    "y": 0.0
+                                },
+                                "extra5_portrait": {
+                                    "x": -84.0,
+                                    "y": 56.0
+                                },
+                                "extra6_portrait": {
+                                    "x": -28.0,
+                                    "y": 56.0
+                                },
+                                "extra7_portrait": {
+                                    "x": 28.0,
+                                    "y": 56.0
+                                },
+                                "extra8_portrait": {
+                                    "x": 84.0,
+                                    "y": 56.0
+                                },
+                                "keyboard_stick_landscape": {
+                                    "x": 0.0,
+                                    "y": 0.0
+                                },
+                                "keyboard_buttons_landscape": {
+                                    "x": 0.0,
+                                    "y": 0.0
+                                },
+                                "keyboard_stick_portrait": {
+                                    "x": 0.0,
+                                    "y": 0.0
+                                },
+                                "keyboard_buttons_portrait": {
+                                    "x": 0.0,
+                                    "y": 0.0
+                                }
+                            },
+                            "touchControllerStyle": "Frost",
+                            "touchSkinTint": {
+                                "r": 204,
+                                "g": 146,
+                                "b": 62
+                            },
+                            "touchButtonLabels": true,
+                            "touchButtonBadgeMode": "IconAndGamepad",
+                            "buttonAppearances": {
+                                "keyboard_custom_vh_slot_1": {
+                                    "label": "1",
+                                    "icon": null,
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.62,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_slot_2": {
+                                    "label": "2",
+                                    "icon": null,
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.62,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_slot_3": {
+                                    "label": "3",
+                                    "icon": null,
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.62,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_slot_4": {
+                                    "label": "4",
+                                    "icon": null,
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.62,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_slot_5": {
+                                    "label": "5",
+                                    "icon": null,
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.62,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_slot_6": {
+                                    "label": "6",
+                                    "icon": null,
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.62,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_slot_7": {
+                                    "label": "7",
+                                    "icon": null,
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.62,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_slot_8": {
+                                    "label": "8",
+                                    "icon": null,
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.62,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_inventory": {
+                                    "label": "Inv",
+                                    "icon": "Inventory",
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.7,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_map": {
+                                    "label": "Mapa",
+                                    "icon": "Map",
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.7,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_sheathe": {
+                                    "label": "Arma",
+                                    "icon": "Knife",
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.7,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_power": {
+                                    "label": "Poder",
+                                    "icon": "Star",
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.7,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_sit": {
+                                    "label": "Sentar",
+                                    "icon": null,
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.7,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_emote": {
+                                    "label": "Emote",
+                                    "icon": "Communicator",
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.7,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_menu": {
+                                    "label": "Esc",
+                                    "icon": "Menu",
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 0.7,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_run": {
+                                    "label": "Correr",
+                                    "icon": "Run",
+                                    "shape": "Circle",
+                                    "toggle": true,
+                                    "sizeScale": 0.95,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_sneak": {
+                                    "label": "Sigilo",
+                                    "icon": "Crouch",
+                                    "shape": "Circle",
+                                    "toggle": false,
+                                    "sizeScale": 0.95,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_autorun": {
+                                    "label": "Auto",
+                                    "icon": "Sprint",
+                                    "shape": "Circle",
+                                    "toggle": false,
+                                    "sizeScale": 0.82,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_attack": {
+                                    "label": "Atacar",
+                                    "icon": "Melee",
+                                    "shape": "Circle",
+                                    "toggle": false,
+                                    "sizeScale": 1.45,
+                                    "aimOnDrag": true,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_block": {
+                                    "label": "Bloquear",
+                                    "icon": "Shield",
+                                    "shape": "Circle",
+                                    "toggle": false,
+                                    "sizeScale": 1.05,
+                                    "aimOnDrag": true,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_jump": {
+                                    "label": "Saltar",
+                                    "icon": "Jump",
+                                    "shape": "Circle",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": true,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_dodge": {
+                                    "label": "Esquivar",
+                                    "icon": "Dodge",
+                                    "shape": "Diamond",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_secondary": {
+                                    "label": "Ataque 2",
+                                    "icon": "Grenade",
+                                    "shape": "Circle",
+                                    "toggle": false,
+                                    "sizeScale": 0.88,
+                                    "aimOnDrag": true,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_use": {
+                                    "label": "Usar",
+                                    "icon": "Interact",
+                                    "shape": "Circle",
+                                    "toggle": false,
+                                    "sizeScale": 0.95,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_rotate_left": {
+                                    "label": "⟲",
+                                    "icon": null,
+                                    "shape": "Circle",
+                                    "toggle": false,
+                                    "sizeScale": 0.72,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                },
+                                "keyboard_custom_vh_rotate_right": {
+                                    "label": "⟳",
+                                    "icon": null,
+                                    "shape": "Circle",
+                                    "toggle": false,
+                                    "sizeScale": 0.72,
+                                    "aimOnDrag": false,
+                                    "customIcon": null
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "id": "valheim_gamepad",
+                    "revision": 1,
+                    "preset": {
+                        "format": "opennow-touch",
+                        "version": 1,
+                        "name": "Valheim · Mando",
+                        "genre": "Survival",
+                        "description": "Mando Xbox nativo de Valheim: RT atacar, LT bloquear, B saltar, Esquivar = LT+B, arrastre → stick derecho",
+                        "controls": {
+                            "enabled": true,
+                            "mousePad": false,
+                            "mouseWithTouchController": false,
+                            "keyboardModeEnabled": false,
+                            "keyboardButtons": [
+                                {
+                                    "id": "default_lmb",
+                                    "actionId": "mouse_left",
+                                    "layoutIndex": 0,
+                                    "relativePosition": null
+                                },
+                                {
+                                    "id": "default_mmb",
+                                    "actionId": "mouse_middle",
+                                    "layoutIndex": 1,
+                                    "relativePosition": null
+                                },
+                                {
+                                    "id": "default_rmb",
+                                    "actionId": "mouse_right",
+                                    "layoutIndex": 2,
+                                    "relativePosition": null
+                                },
+                                {
+                                    "id": "default_shift",
+                                    "actionId": "shift_left",
+                                    "layoutIndex": 3,
+                                    "relativePosition": null
+                                },
+                                {
+                                    "id": "default_ctrl",
+                                    "actionId": "ctrl_left",
+                                    "layoutIndex": 4,
+                                    "relativePosition": null
+                                },
+                                {
+                                    "id": "default_f",
+                                    "actionId": "letter_f",
+                                    "layoutIndex": 5,
+                                    "relativePosition": null
+                                },
+                                {
+                                    "id": "default_q",
+                                    "actionId": "letter_q",
+                                    "layoutIndex": 6,
+                                    "relativePosition": null
+                                }
+                            ],
+                            "opacity": 0.78,
+                            "buttonBackgroundOpacity": 0.66,
+                            "scale": 1.0,
+                            "buttonScale": 1.102468,
+                            "stickScale": 1.0,
+                            "faceButtonScale": 1.0,
+                            "dpadScale": 1.0,
+                            "shoulderButtonScale": 1.0,
+                            "centerButtonScale": 1.0,
+                            "leftStickScale": 1.0,
+                            "rightStickScale": 1.0,
+                            "stickKnobScale": 0.44,
+                            "visibleControlGroups": [
+                                "FaceButtons",
+                                "Dpad",
+                                "LeftStick",
+                                "RightStick",
+                                "ShoulderButtons",
+                                "ThumbButtons",
+                                "MenuButtons"
+                            ],
+                            "extraButtonActions": [
+                                "None",
+                                "Select",
+                                "DpadDown",
+                                "RightStickClick",
+                                "LeftStickClick",
+                                "DpadUp",
+                                "Start",
+                                "None"
+                            ],
+                            "extraButtonCombos": {
+                                "1": {
+                                    "actions": [
+                                        "LeftTrigger",
+                                        "B"
+                                    ]
+                                }
+                            },
+                            "extraButtonScale": 1.0,
+                            "joystickMode": "Dynamic",
+                            "aimMode": "DragToRightStick",
+                            "aimZoneScale": 1.4,
+                            "aimZoneSensitivity": 1.2,
+                            "joystickDeadZone": 0.05,
+                            "wasdAutoSprint": false,
+                            "cameraDragHoldsRightMouse": false,
+                            "gyroscopeEnabled": false,
+                            "gyroscopeOnlyWhileAiming": false,
+                            "gyroscopeSensitivity": 1.0,
+                            "gyroscopeDeadZone": 0.035,
+                            "gyroscopeSmoothing": 0.35,
+                            "gyroscopeInvertHorizontal": false,
+                            "gyroscopeInvertVertical": false,
+                            "edgePaddingDp": 14.0,
+                            "bottomPaddingDp": 10.0,
+                            "leftOffsetXDp": 0.0,
+                            "leftOffsetYDp": 0.0,
+                            "rightOffsetXDp": 0.0,
+                            "rightOffsetYDp": 0.0,
+                            "mouseDirectClick": false,
+                            "mouseButtonDragEnabled": false,
+                            "experimentalSlideDirectClick": false,
+                            "nativeTouchMode": "Auto",
+                            "nativeTouchOptedIn": true,
+                            "offsets": {
+                                "lstick_landscape": {
+                                    "x": -67.02336,
+                                    "y": 1.4236208
+                                },
+                                "l3_landscape": {
+                                    "x": -159.65048,
+                                    "y": 119.79623
+                                },
+                                "lt_landscape": {
+                                    "x": 32.63997,
+                                    "y": -52.50644
+                                },
+                                "dpad_landscape": {
+                                    "x": 47.38254,
+                                    "y": -131.70163
+                                },
+                                "rb_landscape": {
+                                    "x": -124.94213,
+                                    "y": -107.18774
+                                },
+                                "lb_landscape": {
+                                    "x": 119.051155,
+                                    "y": -100.54266
+                                },
+                                "face_landscape": {
+                                    "x": -20.225464,
+                                    "y": -132.01855
+                                },
+                                "rstick_landscape": {
+                                    "x": 96.44574,
+                                    "y": -7.9870353
+                                },
+                                "r3_landscape": {
+                                    "x": 191.65938,
+                                    "y": 125.07891
+                                },
+                                "rt_landscape": {
+                                    "x": -30.344517,
+                                    "y": -57.420998
+                                },
+                                "extra1_landscape": {
+                                    "x": -84.0,
+                                    "y": 0.0
+                                },
+                                "extra2_landscape": {
+                                    "x": -28.0,
+                                    "y": 0.0
+                                },
+                                "extra3_landscape": {
+                                    "x": 28.0,
+                                    "y": 0.0
+                                },
+                                "extra4_landscape": {
+                                    "x": 84.0,
+                                    "y": 0.0
+                                },
+                                "extra5_landscape": {
+                                    "x": -84.0,
+                                    "y": 56.0
+                                },
+                                "extra6_landscape": {
+                                    "x": -28.0,
+                                    "y": 56.0
+                                },
+                                "extra7_landscape": {
+                                    "x": 28.0,
+                                    "y": 56.0
+                                },
+                                "extra8_landscape": {
+                                    "x": 84.0,
+                                    "y": 56.0
+                                },
+                                "extra1_portrait": {
+                                    "x": -84.0,
+                                    "y": 0.0
+                                },
+                                "extra2_portrait": {
+                                    "x": -28.0,
+                                    "y": 0.0
+                                },
+                                "extra3_portrait": {
+                                    "x": 28.0,
+                                    "y": 0.0
+                                },
+                                "extra4_portrait": {
+                                    "x": 84.0,
+                                    "y": 0.0
+                                },
+                                "extra5_portrait": {
+                                    "x": -84.0,
+                                    "y": 56.0
+                                },
+                                "extra6_portrait": {
+                                    "x": -28.0,
+                                    "y": 56.0
+                                },
+                                "extra7_portrait": {
+                                    "x": 28.0,
+                                    "y": 56.0
+                                },
+                                "extra8_portrait": {
+                                    "x": 84.0,
+                                    "y": 56.0
+                                },
+                                "keyboard_stick_landscape": {
+                                    "x": 0.0,
+                                    "y": 0.0
+                                },
+                                "keyboard_buttons_landscape": {
+                                    "x": 0.0,
+                                    "y": 0.0
+                                },
+                                "keyboard_stick_portrait": {
+                                    "x": 0.0,
+                                    "y": 0.0
+                                },
+                                "keyboard_buttons_portrait": {
+                                    "x": 0.0,
+                                    "y": 0.0
+                                }
+                            },
+                            "touchControllerStyle": "Frost",
+                            "touchSkinTint": {
+                                "r": 204,
+                                "g": 146,
+                                "b": 62
+                            },
+                            "touchButtonLabels": true,
+                            "touchButtonBadgeMode": "IconAndGamepad",
+                            "buttonAppearances": {
+                                "RT": {
+                                    "label": "Atacar",
+                                    "icon": "Melee",
+                                    "shape": "Trigger",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "LT": {
+                                    "label": "Bloquear",
+                                    "icon": "Shield",
+                                    "shape": "Trigger",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "B": {
+                                    "label": "Saltar",
+                                    "icon": "Jump",
+                                    "shape": "Theme",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "A": {
+                                    "label": "Usar",
+                                    "icon": "Interact",
+                                    "shape": "Theme",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "X": {
+                                    "label": "Sentar",
+                                    "icon": null,
+                                    "shape": "Theme",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "Y": {
+                                    "label": "Inv",
+                                    "icon": "Inventory",
+                                    "shape": "Theme",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "LB": {
+                                    "label": "Correr",
+                                    "icon": "Run",
+                                    "shape": "Theme",
+                                    "toggle": true,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "RB": {
+                                    "label": "Ataque 2",
+                                    "icon": "Grenade",
+                                    "shape": "Theme",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "extra1": {
+                                    "label": "Esquivar",
+                                    "icon": "Dodge",
+                                    "shape": "Diamond",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "extra2": {
+                                    "label": "Mapa",
+                                    "icon": "Map",
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "extra3": {
+                                    "label": "Poder",
+                                    "icon": "Star",
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "extra4": {
+                                    "label": "Arma",
+                                    "icon": "Knife",
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "extra5": {
+                                    "label": "Sigilo",
+                                    "icon": "Crouch",
+                                    "shape": "Circle",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "extra6": {
+                                    "label": "Ítem",
+                                    "icon": "Puzzle",
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                },
+                                "extra7": {
+                                    "label": "Menú",
+                                    "icon": "Menu",
+                                    "shape": "Rounded",
+                                    "toggle": false,
+                                    "sizeScale": 1.0,
+                                    "aimOnDrag": null,
+                                    "customIcon": null
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        }
+    ]
+}
