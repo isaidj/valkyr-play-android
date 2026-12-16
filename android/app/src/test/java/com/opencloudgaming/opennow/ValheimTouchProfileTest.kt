@@ -140,14 +140,14 @@ class ValheimTouchProfileTest {
                 extraButtonComboKey(0) to TouchExtraButtonCombo(listOf(TouchExtraButtonAction.LeftTrigger, TouchExtraButtonAction.B)),
             ),
             buttonAppearances = mapOf(
-                "RT" to TouchButtonAppearance("Atacar", null, TouchButtonShape.Trigger, sizeScale = 1.7f),
+                "RT" to TouchButtonAppearance("Atacar", null, TouchButtonShape.Trigger, sizeScale = 1.7f, aimOnDrag = true),
                 "LT" to TouchButtonAppearance("Bloquear", null, TouchButtonShape.Trigger, sizeScale = 0.9f),
                 "B" to TouchButtonAppearance("Saltar", null),
                 "A" to TouchButtonAppearance("Usar", null),
                 "X" to TouchButtonAppearance("Sentar"),
                 "Y" to TouchButtonAppearance("Inv", null),
                 "LB" to TouchButtonAppearance("Correr fijo", null, toggle = true, sizeScale = 0.8f),
-                "RB" to TouchButtonAppearance("Ataque 2", null),
+                "RB" to TouchButtonAppearance("Ataque 2", null, aimOnDrag = true),
                 "◀" to TouchButtonAppearance("Mapa", null),
                 "▶" to TouchButtonAppearance("Menú", null),
                 "extra1" to TouchButtonAppearance("Esquivar", null, TouchButtonShape.Diamond),
@@ -157,7 +157,7 @@ class ValheimTouchProfileTest {
                 "extra5" to TouchButtonAppearance("Sigilo", null, TouchButtonShape.Circle),
                 "extra6" to TouchButtonAppearance("Usar ítem", null, TouchButtonShape.Rounded),
                 "extra7" to TouchButtonAppearance("Ítem ▶", null, TouchButtonShape.Rounded),
-                "extra8" to TouchButtonAppearance("Bloquear", null, TouchButtonShape.Circle, sizeScale = 1.2f),
+                "extra8" to TouchButtonAppearance("Bloquear", null, TouchButtonShape.Circle, sizeScale = 1.2f, aimOnDrag = true),
             ),
         )
         return TouchControlPreset(
@@ -170,7 +170,7 @@ class ValheimTouchProfileTest {
         val json = Json { prettyPrint = true }
         fun entry(preset: TouchControlPreset) = buildJsonObject {
             put("id", preset.id)
-            put("revision", if (preset.id == "valheim_gamepad") 3 else 1)
+            put("revision", if (preset.id == "valheim_gamepad") 4 else 1)
             put("preset", json.parseToJsonElement(exportTouchPresetJson(preset)))
         }
         val root = buildJsonObject {
@@ -197,6 +197,8 @@ class ValheimTouchProfileTest {
         assertEquals(kbm().controls.keyboardButtons.size, kbm.keyboardButtons.size)
         assertTrue(kbm.keyboardButtons.any { it.actionId == "combo:mouse_right+space" })
         assertEquals(listOf(TouchExtraButtonAction.LeftTrigger, TouchExtraButtonAction.B), parsed[0].presets[1].preset.controls.extraButtonCombo(0))
+        val pad = parsed[0].presets[1].preset.controls
+        listOf("RT", "RB", "extra8").forEach { assertEquals(true, pad.buttonAppearances[it]?.aimOnDrag) }
     }
 
     @Test fun valheimGameGetsTheKeyboardLayoutFirst() {
