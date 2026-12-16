@@ -1,8 +1,8 @@
 {
-  "versionCode": 246,
-  "versionName": "2.12.5-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.5-valkyr-play/Valkyr-Play-2.12.5-Android.apk",
-  "sha256": "371c981727cd9d48a4750781fe44a96a5349647fdb4b23546f3ea195a4148d26",
+  "versionCode": 247,
+  "versionName": "2.12.6-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.6-valkyr-play/Valkyr-Play-2.12.6-Android.apk",
+  "sha256": "17e483176eced5f585879143ca4e700850abd2b35e4db738b51c74be077fe2c1",
   "sizeBytes": 105508387,
-  "notes": "Controles t\u00e1ctiles desde internet con recarga en vivo; perfil de Valheim"
+  "notes": "Invitado del D\u00fao con perfiles de mando por juego; Valheim \u00b7 Mando rehecho para Valheim"
 }

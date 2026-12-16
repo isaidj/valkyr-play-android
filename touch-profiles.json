@@ -688,7 +688,7 @@
                 },
                 {
                     "id": "valheim_gamepad",
-                    "revision": 1,
+                    "revision": 2,
                     "preset": {
                         "format": "opennow-touch",
                         "version": 1,
@@ -758,12 +758,9 @@
                             "stickKnobScale": 0.44,
                             "visibleControlGroups": [
                                 "FaceButtons",
-                                "Dpad",
                                 "LeftStick",
                                 "RightStick",
-                                "ShoulderButtons",
-                                "ThumbButtons",
-                                "MenuButtons"
+                                "ShoulderButtons"
                             ],
                             "extraButtonActions": [
                                 "None",
@@ -811,32 +808,32 @@
                             "nativeTouchOptedIn": true,
                             "offsets": {
                                 "lstick_landscape": {
-                                    "x": -67.02336,
-                                    "y": 1.4236208
+                                    "x": 20.0,
+                                    "y": -10.0
                                 },
                                 "l3_landscape": {
                                     "x": -159.65048,
                                     "y": 119.79623
                                 },
                                 "lt_landscape": {
-                                    "x": 32.63997,
-                                    "y": -52.50644
+                                    "x": 0.0,
+                                    "y": 10.0
                                 },
                                 "dpad_landscape": {
                                     "x": 47.38254,
                                     "y": -131.70163
                                 },
                                 "rb_landscape": {
-                                    "x": -124.94213,
-                                    "y": -107.18774
+                                    "x": -200.0,
+                                    "y": -5.0
                                 },
                                 "lb_landscape": {
-                                    "x": 119.051155,
-                                    "y": -100.54266
+                                    "x": 190.0,
+                                    "y": 40.0
                                 },
                                 "face_landscape": {
-                                    "x": -20.225464,
-                                    "y": -132.01855
+                                    "x": 0.0,
+                                    "y": 0.0
                                 },
                                 "rstick_landscape": {
                                     "x": 96.44574,
@@ -847,36 +844,36 @@
                                     "y": 125.07891
                                 },
                                 "rt_landscape": {
-                                    "x": -30.344517,
-                                    "y": -57.420998
+                                    "x": -150.0,
+                                    "y": 100.0
                                 },
                                 "extra1_landscape": {
-                                    "x": -84.0,
-                                    "y": 0.0
+                                    "x": 100.0,
+                                    "y": 178.0
                                 },
                                 "extra2_landscape": {
-                                    "x": -28.0,
+                                    "x": -140.0,
                                     "y": 0.0
                                 },
                                 "extra3_landscape": {
-                                    "x": 28.0,
+                                    "x": -70.0,
                                     "y": 0.0
                                 },
                                 "extra4_landscape": {
-                                    "x": 84.0,
+                                    "x": 0.0,
                                     "y": 0.0
                                 },
                                 "extra5_landscape": {
-                                    "x": -84.0,
-                                    "y": 56.0
+                                    "x": -120.0,
+                                    "y": 160.0
                                 },
                                 "extra6_landscape": {
-                                    "x": -28.0,
-                                    "y": 56.0
+                                    "x": 70.0,
+                                    "y": 0.0
                                 },
                                 "extra7_landscape": {
-                                    "x": 28.0,
-                                    "y": 56.0
+                                    "x": 140.0,
+                                    "y": 0.0
                                 },
                                 "extra8_landscape": {
                                     "x": 84.0,
@@ -942,25 +939,25 @@
                             "buttonAppearances": {
                                 "RT": {
                                     "label": "Atacar",
-                                    "icon": "Melee",
+                                    "icon": null,
                                     "shape": "Trigger",
                                     "toggle": false,
-                                    "sizeScale": 1.0,
+                                    "sizeScale": 1.7,
                                     "aimOnDrag": null,
                                     "customIcon": null
                                 },
                                 "LT": {
                                     "label": "Bloquear",
-                                    "icon": "Shield",
+                                    "icon": null,
                                     "shape": "Trigger",
                                     "toggle": false,
-                                    "sizeScale": 1.0,
+                                    "sizeScale": 1.3,
                                     "aimOnDrag": null,
                                     "customIcon": null
                                 },
                                 "B": {
                                     "label": "Saltar",
-                                    "icon": "Jump",
+                                    "icon": null,
                                     "shape": "Theme",
                                     "toggle": false,
                                     "sizeScale": 1.0,
@@ -969,7 +966,7 @@
                                 },
                                 "A": {
                                     "label": "Usar",
-                                    "icon": "Interact",
+                                    "icon": null,
                                     "shape": "Theme",
                                     "toggle": false,
                                     "sizeScale": 1.0,
@@ -987,7 +984,7 @@
                                 },
                                 "Y": {
                                     "label": "Inv",
-                                    "icon": "Inventory",
+                                    "icon": null,
                                     "shape": "Theme",
                                     "toggle": false,
                                     "sizeScale": 1.0,
@@ -996,7 +993,7 @@
                                 },
                                 "LB": {
                                     "label": "Correr",
-                                    "icon": "Run",
+                                    "icon": null,
                                     "shape": "Theme",
                                     "toggle": true,
                                     "sizeScale": 1.0,
@@ -1005,7 +1002,7 @@
                                 },
                                 "RB": {
                                     "label": "Ataque 2",
-                                    "icon": "Grenade",
+                                    "icon": null,
                                     "shape": "Theme",
                                     "toggle": false,
                                     "sizeScale": 1.0,
@@ -1014,7 +1011,7 @@
                                 },
                                 "extra1": {
                                     "label": "Esquivar",
-                                    "icon": "Dodge",
+                                    "icon": null,
                                     "shape": "Diamond",
                                     "toggle": false,
                                     "sizeScale": 1.0,
@@ -1023,7 +1020,7 @@
                                 },
                                 "extra2": {
                                     "label": "Mapa",
-                                    "icon": "Map",
+                                    "icon": null,
                                     "shape": "Rounded",
                                     "toggle": false,
                                     "sizeScale": 1.0,
@@ -1032,7 +1029,7 @@
                                 },
                                 "extra3": {
                                     "label": "Poder",
-                                    "icon": "Star",
+                                    "icon": null,
                                     "shape": "Rounded",
                                     "toggle": false,
                                     "sizeScale": 1.0,
@@ -1041,7 +1038,7 @@
                                 },
                                 "extra4": {
                                     "label": "Arma",
-                                    "icon": "Knife",
+                                    "icon": null,
                                     "shape": "Rounded",
                                     "toggle": false,
                                     "sizeScale": 1.0,
@@ -1050,7 +1047,7 @@
                                 },
                                 "extra5": {
                                     "label": "Sigilo",
-                                    "icon": "Crouch",
+                                    "icon": null,
                                     "shape": "Circle",
                                     "toggle": false,
                                     "sizeScale": 1.0,
@@ -1059,7 +1056,7 @@
                                 },
                                 "extra6": {
                                     "label": "Ítem",
-                                    "icon": "Puzzle",
+                                    "icon": null,
                                     "shape": "Rounded",
                                     "toggle": false,
                                     "sizeScale": 1.0,
@@ -1068,7 +1065,7 @@
                                 },
                                 "extra7": {
                                     "label": "Menú",
-                                    "icon": "Menu",
+                                    "icon": null,
                                     "shape": "Rounded",
                                     "toggle": false,
                                     "sizeScale": 1.0,
