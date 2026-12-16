@@ -85,6 +85,7 @@ pub extern "system" fn Java_com_opencloudgaming_opennow_NvstBridge_input(
     let Ok(bytes) = env.convert_byte_array(bytes) else {
         return 0;
     };
+    crate::duo_host::note_host_input_packet(&bytes);
     let control = state.control.lock().unwrap().clone();
     control.is_some_and(|c| c.queue_input(bytes, partial != 0).is_ok()) as jboolean
 }

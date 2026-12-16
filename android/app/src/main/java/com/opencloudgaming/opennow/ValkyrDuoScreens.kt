@@ -212,6 +212,8 @@ internal fun ValkyrDuoGuestScreen(
     val context = LocalContext.current
     val client = remember(context, useRustEngine) { ValkyrDuoGuestClient(context, useRustEngine) }
     val state by client.state.collectAsState()
+    val stats by client.stats.collectAsState()
+    var statsOpen by remember { mutableStateOf(false) }
 
     var codeOrLinkInput by remember(initialCodeOrLink) { mutableStateOf(initialCodeOrLink) }
     val remoteRelay by ValkyrDuoRemoteConfig.remoteRelay.collectAsState()
@@ -395,7 +397,8 @@ internal fun ValkyrDuoGuestScreen(
     BackHandler {
         when {
             confirmExit -> confirmExit = false
-            state.connected -> confirmExit = true
+            // Same as a normal stream: Back opens the stats panel; leaving is a button in it (or the ✕).
+            state.connected -> statsOpen = !statsOpen
             state.connecting || reconnecting -> leaveSession()
             else -> onExit()
         }
@@ -1097,6 +1100,71 @@ internal fun ValkyrDuoGuestScreen(
             ) {
                 Text(state.bannerMessage, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
+        }
+
+        if (statsOpen) {
+            DuoGuestStatsPanel(
+                state = state,
+                stats = stats,
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 56.dp),
+                onClose = { statsOpen = false },
+                onLeave = { statsOpen = false; confirmExit = true },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DuoGuestStatsPanel(
+    state: ValkyrDuoGuestUiState,
+    stats: DuoGuestStats?,
+    modifier: Modifier = Modifier,
+    onClose: () -> Unit,
+    onLeave: () -> Unit,
+) {
+    val mono = FontFamily.Monospace
+    @Composable
+    fun row(label: String, value: String, warn: Boolean = false) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = Color(0xFF98A2BD), fontSize = 11.sp, fontFamily = mono)
+            Spacer(Modifier.width(16.dp))
+            Text(value, color = if (warn) ValkyrAmber else Color.White, fontSize = 11.sp, fontFamily = mono, fontWeight = FontWeight.Bold)
+        }
+    }
+    Column(
+        modifier = modifier
+            .width(260.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xE60C101C))
+            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("Estadísticas Duo", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+        if (stats == null) {
+            Text("Sin datos (solo con el motor Rust).", color = Color(0xFF98A2BD), fontSize = 11.sp)
+        } else {
+            val res = if (stats.width > 0) "${stats.width}×${stats.height}" else "—"
+            row("Video", "${stats.codec.ifBlank { "—" }} · $res")
+            row("FPS recibidos", "%.0f".format(stats.receivedFps))
+            row("FPS en pantalla", "%.0f".format(stats.shownFps), warn = stats.receivedFps > 5 && stats.shownFps < stats.receivedFps * 0.85)
+            row("Bitrate video", "%.1f Mbps".format(stats.videoMbps))
+            row(
+                "Decodif.+pantalla",
+                if (stats.pipelineMsAvg >= 0) "${stats.pipelineMsAvg} ms (máx ${stats.pipelineMsMax})" else "—",
+                warn = stats.pipelineMsAvg > 50,
+            )
+            row("Audio", "%.0f paq/s".format(stats.audioPacketsPerSec), warn = stats.audioPacketsPerSec < 1)
+            row("Keyframes", stats.keyframes.toString())
+            row("Huecos / descartados", "${stats.gaps} / ${stats.dropped}", warn = stats.dropped > 0)
+        }
+        row("Ping al anfitrión", if (state.rttMs > 0) "${state.rttMs} ms" else "—", warn = state.rttMs > 80)
+        row("Cola en la red", if (state.networkExcessMs > 0) "+${state.networkExcessMs} ms" else "0 ms", warn = state.networkExcessMs > 100)
+        row("Ruta", state.transportPath)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onClose) { Text("Cerrar", color = Color.White) }
+            TextButton(onClick = onLeave) { Text("Salir de la partida", color = Color(0xFFFF6B8B), fontWeight = FontWeight.Bold) }
         }
     }
 }
