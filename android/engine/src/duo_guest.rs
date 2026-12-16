@@ -3,8 +3,10 @@
 //! the controller. Frames reach Kotlin through the same callback signature NVST uses.
 
 use std::collections::VecDeque;
-use std::sync::mpsc::Sender;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Sender, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
 
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use jni::sys::{jboolean, jint, jstring};
@@ -94,42 +96,130 @@ impl GuestMediaRuntime for AndroidGuestMedia {
         })
         .map_err(|e| e.to_string())?;
         clear_pending_exception(&mut env);
-        Ok(Box::new(AndroidGuestSession(media)))
+        Ok(Box::new(AndroidGuestSession::new(media)))
     }
 }
 
-struct AndroidGuestSession(Arc<KotlinMedia>);
+/// Hands one frame to Kotlin (`onNativeMedia`). Runs on a media lane thread, never on the guest's
+/// network loop: decoding can take longer than a frame interval and must not stop UDP reads.
+fn deliver_to_kotlin(media: &KotlinMedia, frame: EncodedFrame) {
+    let Some(codec) = codec_name(&frame.codec) else { return };
+    let Ok(mut env) = media.vm.attach_current_thread_permanently() else { return };
+    let timestamp_ns = (frame.timestamp.saturating_mul(1_000_000_000) / u64::from(frame.clock_rate_hz.max(1))) as i64;
+    let _ = env.with_local_frame(8, |env| -> jni::errors::Result<()> {
+        let codec = env.new_string(codec)?;
+        // `frame.data` stays alive through this synchronous call; Kotlin copies what it keeps.
+        let bytes = unsafe { env.new_direct_byte_buffer(frame.data.as_ptr() as *mut u8, frame.data.len())? };
+        env.call_method(
+            media.callback.as_obj(),
+            "onNativeMedia",
+            "(Ljava/lang/String;Ljava/nio/ByteBuffer;JZZ)Z",
+            &[
+                JValue::Object(&codec),
+                JValue::Object(&bytes),
+                JValue::Long(timestamp_ns),
+                JValue::Bool(frame.keyframe as u8),
+                JValue::Bool(frame.contiguous as u8),
+            ],
+        )?;
+        Ok(())
+    });
+    clear_pending_exception(&mut env);
+}
+
+/// Video frames waiting for the decoder. Kept short: a frame that waits longer than this is late
+/// anyway, and dropping it (then resyncing on a keyframe) beats building up delay.
+pub(crate) const VIDEO_LANE_DEPTH: usize = 6;
+/// Opus packets waiting for the audio decoder (~150 ms at 5 ms packets).
+pub(crate) const AUDIO_LANE_DEPTH: usize = 32;
+
+pub(crate) type Deliver = Arc<dyn Fn(EncodedFrame) + Send + Sync>;
+
+/// Video and audio each get their own thread and bounded queue, so the guest's network loop only
+/// enqueues (never waits on a decoder) and a slow video decoder never silences the audio.
+/// When video overflows, the newest frame is dropped and the next one delivered is marked
+/// non-contiguous so the decoder gate waits for (and asks for) a keyframe.
+pub(crate) struct MediaLanes {
+    video: Option<SyncSender<EncodedFrame>>,
+    audio: Option<SyncSender<EncodedFrame>>,
+    video_gap: Arc<AtomicBool>,
+    workers: Vec<JoinHandle<()>>,
+}
+
+impl MediaLanes {
+    pub(crate) fn spawn(deliver: Deliver) -> Self {
+        let video_gap = Arc::new(AtomicBool::new(false));
+        let (video_tx, video_rx) = sync_channel::<EncodedFrame>(VIDEO_LANE_DEPTH);
+        let (audio_tx, audio_rx) = sync_channel::<EncodedFrame>(AUDIO_LANE_DEPTH);
+        let mut workers = Vec::new();
+        let video_deliver = Arc::clone(&deliver);
+        let gap = Arc::clone(&video_gap);
+        if let Ok(handle) = thread::Builder::new().name("duo-guest-video".into()).spawn(move || {
+            while let Ok(mut frame) = video_rx.recv() {
+                if gap.swap(false, Ordering::AcqRel) {
+                    frame.contiguous = false;
+                }
+                video_deliver(frame);
+            }
+        }) {
+            workers.push(handle);
+        }
+        if let Ok(handle) = thread::Builder::new().name("duo-guest-audio".into()).spawn(move || {
+            while let Ok(frame) = audio_rx.recv() {
+                deliver(frame);
+            }
+        }) {
+            workers.push(handle);
+        }
+        Self { video: Some(video_tx), audio: Some(audio_tx), video_gap, workers }
+    }
+
+    /// Never blocks.
+    pub(crate) fn push(&self, frame: EncodedFrame) {
+        let is_audio = matches!(frame.codec, MediaCodec::Opus { .. });
+        let lane = if is_audio { &self.audio } else { &self.video };
+        let Some(lane) = lane.as_ref() else { return };
+        match lane.try_send(frame) {
+            Ok(()) => {}
+            Err(TrySendError::Full(_)) if !is_audio => self.video_gap.store(true, Ordering::Release),
+            Err(_) => {}
+        }
+    }
+
+    /// Stops accepting frames, lets the lanes finish what they hold and waits for them.
+    pub(crate) fn close(mut self) {
+        self.video = None;
+        self.audio = None;
+        for handle in self.workers.drain(..) {
+            let _ = handle.join();
+        }
+    }
+}
+
+struct AndroidGuestSession {
+    media: Arc<KotlinMedia>,
+    lanes: MediaLanes,
+}
+
+impl AndroidGuestSession {
+    fn new(media: Arc<KotlinMedia>) -> Self {
+        let target = Arc::clone(&media);
+        let lanes = MediaLanes::spawn(Arc::new(move |frame| deliver_to_kotlin(&target, frame)));
+        Self { media, lanes }
+    }
+}
 
 impl GuestMediaSession for AndroidGuestSession {
     fn push(&self, frame: EncodedFrame) {
-        let Some(codec) = codec_name(&frame.codec) else { return };
-        let Ok(mut env) = self.0.vm.attach_current_thread_permanently() else { return };
-        let timestamp_ns = (frame.timestamp.saturating_mul(1_000_000_000) / u64::from(frame.clock_rate_hz.max(1))) as i64;
-        let _ = env.with_local_frame(8, |env| -> jni::errors::Result<()> {
-            let codec = env.new_string(codec)?;
-            // `frame.data` stays alive through this synchronous call; Kotlin copies what it keeps.
-            let bytes = unsafe { env.new_direct_byte_buffer(frame.data.as_ptr() as *mut u8, frame.data.len())? };
-            env.call_method(
-                self.0.callback.as_obj(),
-                "onNativeMedia",
-                "(Ljava/lang/String;Ljava/nio/ByteBuffer;JZZ)Z",
-                &[
-                    JValue::Object(&codec),
-                    JValue::Object(&bytes),
-                    JValue::Long(timestamp_ns),
-                    JValue::Bool(frame.keyframe as u8),
-                    JValue::Bool(frame.contiguous as u8),
-                ],
-            )?;
-            Ok(())
-        });
-        clear_pending_exception(&mut env);
+        self.lanes.push(frame);
     }
 
     fn stop(self: Box<Self>) {
+        let Self { media, lanes } = *self;
+        lanes.close();
         *FEEDBACK.lock().unwrap_or_else(|e| e.into_inner()) = None;
-        if let Ok(mut env) = self.0.vm.attach_current_thread_permanently() {
-            let _ = env.call_method(self.0.callback.as_obj(), "onGuestMediaStop", "()V", &[]);
+        if let Ok(mut env) = media.vm.attach_current_thread_permanently() {
+            let _ = env.call_method(media.callback.as_obj(), "onGuestMediaStop", "()V", &[]);
             clear_pending_exception(&mut env);
         }
     }
@@ -279,6 +369,49 @@ mod tests {
         assert_eq!(rx.try_recv().unwrap(), GuestMediaFeedback::RequestKeyframe);
         assert_eq!(rx.try_recv().unwrap(), GuestMediaFeedback::PlaybackStarted);
         *FEEDBACK.lock().unwrap() = None;
+    }
+
+    fn frame(codec: MediaCodec, keyframe: bool, ts: u64) -> EncodedFrame {
+        EncodedFrame {
+            mid: "0".into(),
+            codec,
+            data: Arc::from(vec![1u8, 2, 3]),
+            frame_index: None,
+            timestamp: ts,
+            clock_rate_hz: 90_000,
+            keyframe,
+            contiguous: true,
+            ssrc: None,
+        }
+    }
+
+    #[test]
+    fn slow_video_decoder_never_blocks_push_and_audio_keeps_flowing() {
+        use std::sync::atomic::AtomicUsize;
+        use std::time::{Duration, Instant};
+        let audio_seen = Arc::new(AtomicUsize::new(0));
+        let video_seen = Arc::new(Mutex::new(Vec::<(u64, bool)>::new()));
+        let (a, v) = (Arc::clone(&audio_seen), Arc::clone(&video_seen));
+        let lanes = MediaLanes::spawn(Arc::new(move |f: EncodedFrame| {
+            if matches!(f.codec, MediaCodec::Opus { .. }) {
+                a.fetch_add(1, Ordering::SeqCst);
+            } else {
+                std::thread::sleep(Duration::from_millis(30)); // a stalled decoder
+                v.lock().unwrap().push((f.timestamp, f.contiguous));
+            }
+        }));
+        let started = Instant::now();
+        for ts in 0..40 {
+            lanes.push(frame(MediaCodec::H265, ts == 0, ts));
+            lanes.push(frame(MediaCodec::Opus { channels: 2 }, true, ts));
+        }
+        assert!(started.elapsed() < Duration::from_millis(100), "push must not wait for the decoder");
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(audio_seen.load(Ordering::SeqCst), 40, "audio is not held behind video");
+        lanes.close();
+        let video = video_seen.lock().unwrap();
+        assert!(video.len() < 40, "overflowing video is dropped, not queued forever");
+        assert!(video.iter().any(|(_, contiguous)| !contiguous), "a drop marks the next frame as a gap");
     }
 
     #[test]

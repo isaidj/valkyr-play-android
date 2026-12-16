@@ -73,6 +73,7 @@ internal class RustDuoGuestMedia(
     private var decoder: VideoDecoder? = null
     private var decoderCodec: String? = null
     private var input: NvstDecoderInput? = null
+    private val audioLock = Any()
     private var audio: NvstAudioOutput? = null
     private val gate = GuestDecodeGate()
     private val firstPicture = AtomicBoolean(false)
@@ -92,19 +93,31 @@ internal class RustDuoGuestMedia(
 
     @Keep fun onGuestMediaStop() {
         releaseDecoder()
-        runCatching { audio?.close() }
-        audio = null
+        synchronized(audioLock) {
+            runCatching { audio?.close() }
+            audio = null
+        }
     }
 
-    @Synchronized
+    /**
+     * The engine calls this from two threads: one for audio and one for video. Each kind has its
+     * own lock so a slow video decode never holds up the audio.
+     */
     @Keep fun onNativeMedia(codec: String, bytes: ByteBuffer, timestampNs: Long, keyframe: Boolean, contiguous: Boolean): Boolean {
         if (stopped) return false
         if (codec.equals("opus", true)) {
-            val output = audio ?: NvstAudioOutput(lowLatencyGameAudio = true, recordingAudio = {}).also { audio = it }
-            output.feed(bytes, timestampNs / 1000, false)
-            output.drain()
+            synchronized(audioLock) {
+                val output = audio ?: NvstAudioOutput(lowLatencyGameAudio = true, recordingAudio = {}).also { audio = it }
+                output.feed(bytes, timestampNs / 1000, false)
+                output.drain()
+            }
             return true
         }
+        return decodeVideo(codec, bytes, timestampNs, keyframe, contiguous)
+    }
+
+    @Synchronized
+    private fun decodeVideo(codec: String, bytes: ByteBuffer, timestampNs: Long, keyframe: Boolean, contiguous: Boolean): Boolean {
         if (!gate.admit(keyframe, contiguous) { RustDuoGuestBridge.mediaFeedback(0) }) return false
         val active = decoder?.takeIf { decoderCodec == codec } ?: run {
             releaseDecoder()
