@@ -81,6 +81,8 @@ class FirstInstallDefaultsTest {
         val previousDefault = AppSettings().withCurrentNvstOptInDefault()
             .withCurrentStreamPresentationDefaults().normalizedForAndroid()
             .let { it.copy(androidTouch = it.androidTouch.copy(joystickMode = TouchJoystickMode.Dynamic)) }
+            // New installs start on the native NVIDIA connection (NVST).
+            .let { it.copy(stream = it.stream.withEngine(StreamEngine.Rust)) }
         assertEquals(previousDefault.copy(stream = previousDefault.stream.copy(
             videoOutput = StreamVideoOutput.MediaCodecSurface, colorQuality = ColorQuality.EightBit420)),
             loadAndroidSettings(null, playStoreRelease = false))

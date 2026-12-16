@@ -39,7 +39,10 @@ private fun commonFirstInstallSettings(): AppSettings = AppSettings(
         keyboardLayout = "en-US", // Use an offered keyboard-layout code, such as "en-GB".
         gameLanguage = "en_US", // Use an offered game-language code, such as "en_GB".
         enableL4S = false,
-        experimentalNvst = false,
+        // Native NVIDIA connection (NVST, shared engine) by default: works on mobile data where
+        // WebRTC video can be blocked, and runs Valkyr Duo without re-encoding.
+        experimentalNvst = true,
+        streamEngine = StreamEngine.Rust.wire,
         microphoneMode = MicrophoneMode.Disabled, // Disabled, PushToTalk, VoiceActivity.
         recordingBitrateMbps = 0, // 0 = automatic; explicit values normalize to 2..50 Mbps.
         recordingFps = 0, // 0 = source; explicit choices: 24, 30, 60.
