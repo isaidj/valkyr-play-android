@@ -2002,6 +2002,8 @@ class NativeStreamClient(
         }
     }
 
+    override fun sendVirtualMouseWheel(delta: Int) = sendTouchMouseWheel(delta)
+
     fun sendTouchMouseWheel(delta: Int) {
         flushPendingMouseMove()
         sendReliableInput(inputEncoder.encodeMouseWheel(delta))

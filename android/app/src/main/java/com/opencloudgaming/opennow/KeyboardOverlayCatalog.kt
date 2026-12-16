@@ -23,7 +23,22 @@ internal data class KeyboardButtonOption(
     val mouseButton: Int? = null,
     val extraKeyCodes: List<Int> = emptyList(),
     val extraMouseButtons: List<Int> = emptyList(),
+    /** Ordered press sequence; release runs it backwards. Defaults to keys first, then mouse buttons. */
+    val steps: List<KeyboardStep> = listOfNotNull(keyCode).map { KeyboardStep.Key(it) } +
+        extraKeyCodes.map { KeyboardStep.Key(it) } +
+        listOfNotNull(mouseButton).map { KeyboardStep.Mouse(it) } +
+        extraMouseButtons.map { KeyboardStep.Mouse(it) },
+    /** Non-zero for mouse wheel buttons: one notch (±120) per tap. */
+    val wheelDelta: Int = 0,
 )
+
+internal sealed interface KeyboardStep {
+    data class Key(val keyCode: Int) : KeyboardStep
+    data class Mouse(val button: Int) : KeyboardStep
+}
+
+internal const val KEYBOARD_COMBO_PREFIX = "combo:"
+private const val MAX_COMBO_PARTS = 4
 
 private fun keyOption(
     id: String,
@@ -53,6 +68,8 @@ internal val keyboardButtonCatalog: List<KeyboardButtonOption> by lazy {
         add(mouseOption("mouse_middle", "Mouse middle button", "MMB", 2))
         add(mouseOption("mouse_right", "Mouse right button", "RMB", 3))
         add(mouseOption("mouse_ads_fire", "1-Tap Aim + Fire (RMB + LMB)", "ADS+FIRE", 3, extraMouseButtons = listOf(1)))
+        add(KeyboardButtonOption("wheel_up", "Mouse wheel up", "WHEEL ▲", KeyboardButtonCategory.Mouse, wheelDelta = 120))
+        add(KeyboardButtonOption("wheel_down", "Mouse wheel down", "WHEEL ▼", KeyboardButtonCategory.Mouse, wheelDelta = -120))
         add(KeyboardButtonOption("witcher_strong_attack", "Strong Attack (Shift + LMB)", "STRONG", KeyboardButtonCategory.Mouse, keyCode = KeyEvent.KEYCODE_SHIFT_LEFT, mouseButton = 1))
 
         addAll(('A'..'Z').map { letter ->
@@ -138,7 +155,31 @@ private val keyboardButtonCatalogById: Map<String, KeyboardButtonOption> by lazy
     keyboardButtonCatalog.associateBy(KeyboardButtonOption::id)
 }
 
-internal fun keyboardButtonOption(actionId: String): KeyboardButtonOption? = keyboardButtonCatalogById[actionId]
+internal fun keyboardButtonOption(actionId: String): KeyboardButtonOption? =
+    keyboardButtonCatalogById[actionId] ?: comboKeyboardButtonOption(actionId)
+
+/**
+ * `combo:mouse_right+space` presses its parts in the written order and releases them in reverse,
+ * so remote touch profiles can define new combos (e.g. Valheim's block-then-jump dodge) without a
+ * new app build. Parts must be plain catalog keys or mouse buttons; no wheels or nested combos.
+ */
+private fun comboKeyboardButtonOption(actionId: String): KeyboardButtonOption? {
+    if (!actionId.startsWith(KEYBOARD_COMBO_PREFIX) || actionId.length > 128) return null
+    val parts = actionId.removePrefix(KEYBOARD_COMBO_PREFIX).split('+')
+    if (parts.size !in 2..MAX_COMBO_PARTS) return null
+    val options = parts.map { part ->
+        keyboardButtonCatalogById[part]?.takeIf { it.wheelDelta == 0 && it.steps.size == 1 } ?: return null
+    }
+    val steps = options.flatMap(KeyboardButtonOption::steps)
+    if (steps.distinct().size != steps.size) return null
+    return KeyboardButtonOption(
+        id = actionId,
+        label = options.joinToString(" + ") { it.label },
+        capLabel = options.joinToString("+") { it.capLabel },
+        category = KeyboardButtonCategory.Mouse.takeIf { steps.any { it is KeyboardStep.Mouse } } ?: KeyboardButtonCategory.Modifiers,
+        steps = steps,
+    )
+}
 
 internal fun keyboardButtonCategoryLabelRes(category: KeyboardButtonCategory): Int = when (category) {
     KeyboardButtonCategory.Mouse -> R.string.keyboard_overlay_category_mouse

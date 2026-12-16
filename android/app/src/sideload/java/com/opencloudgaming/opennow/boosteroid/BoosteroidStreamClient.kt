@@ -806,6 +806,8 @@ internal class BoosteroidStreamClient(
 
     override fun sendRawMouseMove(dx: Int, dy: Int): Boolean = sendBoosteroidMouseMove(dx, dy)
 
+    override fun sendVirtualMouseWheel(delta: Int) = sendTouchMouseWheel(delta)
+
     override fun sendTouchMouseWheel(delta: Int) {
         sendBoosteroidMouseWheel(delta)
     }

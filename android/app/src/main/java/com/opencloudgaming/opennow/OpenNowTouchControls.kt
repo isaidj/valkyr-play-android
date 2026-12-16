@@ -97,6 +97,8 @@ interface TouchOverlayInput {
     fun setVirtualLeftStickFromSource(sourceId: String, x: Float, y: Float)
     fun setVirtualKeyboardKeyFromSource(keyCode: Int, sourceId: String, pressed: Boolean)
     fun setVirtualMouseButtonFromSource(button: Int, sourceId: String, pressed: Boolean): Boolean
+    /** One wheel step from an on-screen button; 120 = one notch up. */
+    fun sendVirtualMouseWheel(delta: Int) {}
 }
 
 internal val LocalTouchButtonEdit = staticCompositionLocalOf<((String) -> Unit)?> { null }
@@ -580,15 +582,20 @@ private fun KeyboardCatalogButton(
     val sourceId = "keyboard-custom-${button.id}"
     val currentOnPressTone by rememberUpdatedState(onPressTone)
     val aimStateReporter = LocalTouchAimStateReporter.current
-    val allKeyCodes = remember(option) { listOfNotNull(option.keyCode) + option.extraKeyCodes }
-    val allMouseButtons = remember(option) { listOfNotNull(option.mouseButton) + option.extraMouseButtons }
+    val allMouseButtons = remember(option) { option.steps.filterIsInstance<KeyboardStep.Mouse>().map { it.button } }
     val isAimButton = 3 in allMouseButtons
     var pressed by remember(sourceId, button.actionId) { mutableStateOf(false) }
     fun dispatch(down: Boolean) {
-        val orderedKeys = if (down) allKeyCodes else allKeyCodes.asReversed()
-        val orderedMouse = if (down) allMouseButtons else allMouseButtons.asReversed()
-        orderedKeys.forEach { keyCode -> client.setVirtualKeyboardKeyFromSource(keyCode, "$sourceId-k-$keyCode", down) }
-        orderedMouse.forEach { mb -> client.setVirtualMouseButtonFromSource(mb, "$sourceId-m-$mb", down) }
+        if (option.wheelDelta != 0) {
+            if (down) client.sendVirtualMouseWheel(option.wheelDelta)
+            return
+        }
+        (if (down) option.steps else option.steps.asReversed()).forEach { step ->
+            when (step) {
+                is KeyboardStep.Key -> client.setVirtualKeyboardKeyFromSource(step.keyCode, "$sourceId-k-${step.keyCode}", down)
+                is KeyboardStep.Mouse -> client.setVirtualMouseButtonFromSource(step.button, "$sourceId-m-${step.button}", down)
+            }
+        }
         if (isAimButton) aimStateReporter?.invoke(sourceId, down)
     }
     val currentOnPressedChange = rememberUpdatedState<(Boolean) -> Unit> { down ->
