@@ -66,6 +66,8 @@ internal data class ValkyrDuoGuestUiState(
     val videoStatusMessage: String = "",
     val transportPath: String = "WSS",
     val rttMs: Int = -1,
+    /** Extra delay queued in the network on the way to this phone (from the engine), ms. */
+    val networkExcessMs: Int = 0,
     val duo: DuoStateSnapshot = DuoStateSnapshot(),
     val pendingRequest: Boolean = false,
     val bannerMessage: String = "",
@@ -163,6 +165,21 @@ internal class ValkyrDuoGuestClient(
 
     private val _state = MutableStateFlow(ValkyrDuoGuestUiState())
     val state: StateFlow<ValkyrDuoGuestUiState> = _state.asStateFlow()
+
+    /** Live stream stats of the Rust guest, refreshed every second; null when not receiving. */
+    private val _stats = MutableStateFlow<DuoGuestStats?>(null)
+    val stats: StateFlow<DuoGuestStats?> = _stats.asStateFlow()
+    private var statsJob: Job? = null
+
+    private fun startStatsTicker() {
+        statsJob?.cancel()
+        statsJob = scope.launch {
+            while (isActive) {
+                delay(1_000L)
+                _stats.value = rustMedia?.stats?.snapshot()
+            }
+        }
+    }
 
     val eglBase: EglBase by lazy { EglBase.create() }
     private var factory: PeerConnectionFactory? = null
@@ -284,6 +301,8 @@ internal class ValkyrDuoGuestClient(
             runCatching { RustDuoGuestBridge.stop() }
             media.close()
             rustMedia = null
+            statsJob?.cancel()
+            _stats.value = null
             laserCleanupJob?.cancel()
             _state.update {
                 it.copy(connected = false, connecting = false, hostConnected = false, hasVideoFrame = false, pendingRequest = false, rttMs = -1)
@@ -765,6 +784,7 @@ internal class ValkyrDuoGuestClient(
             return
         }
         rustMedia = media
+        startStatsTicker()
         val reply = rustCommand(RustDuoGuestCommands.join(roomCode, relayUrl, nickname, cleanAvatar, controllerOnly))
         if (reply?.get("type")?.jsonPrimitive?.contentOrNull != "valkyr-duo-guest-joined") {
             val message = reply?.get("message")?.jsonPrimitive?.contentOrNull ?: "No se pudo unir a la sala."
