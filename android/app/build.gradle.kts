@@ -61,8 +61,8 @@ android {
         // target changes are audited; LAN access is permission-gated at its feature boundary.
         //noinspection EditedTargetSdkVersion
         targetSdk = 37
-        versionCode = 251
-        versionName = "2.12.10-valkyr-play"
+        versionCode = 252
+        versionName = "2.12.11-valkyr-play"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "APK_UPDATES_SUPPORTED", "true")
