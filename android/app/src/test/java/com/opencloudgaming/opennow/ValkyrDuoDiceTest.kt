@@ -35,4 +35,20 @@ class ValkyrDuoDiceTest {
         assertFalse(s.visible.value)
         assertEquals(3, got.size)
     }
+
+    @Test
+    fun lookFromProfileIsSanitizedAndForwarded() {
+        assertEquals("galaxia.afilado.numeros", DuoDiceLook.sanitize("galaxia.afilado.numeros"))
+        assertEquals("marfil.redondo.puntos", DuoDiceLook.sanitize("<x>.bad"))
+        assertEquals("oro.redondo.puntos", DuoDiceLook.sanitize("oro"))
+        assertEquals(
+            "neon.gordito.puntos",
+            DuoDiceLook.fromJson(ValkyrDuoProtocol.parseJsonObject("""{"skin":"neon","shape":"gordito"}""")),
+        )
+        assertEquals("Galaxia", DuoDiceLook.skinName("galaxia.redondo.puntos"))
+        val cmd = ValkyrDuoProtocol.parseJsonObject(
+            duoDiceCommandFromPage("""{"op":"look","look":{"skin":"oro"}}""")!!,
+        )!!
+        assertEquals("\"look\"", cmd["op"].toString())
+    }
 }

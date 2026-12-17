@@ -629,6 +629,7 @@ internal fun ValkyrDuoGuestScreen(
                             modifier = Modifier.weight(1f),
                         )
                     }
+                    DuoDiceProfileButton()
 
                     // Single Clean Code / Invite Input
                     OutlinedTextField(
@@ -1886,6 +1887,7 @@ internal fun ValkyrDuoHostDialog(
                             modifier = Modifier.weight(1f),
                         )
                     }
+                    DuoDiceProfileButton()
                     Button(
                         onClick = {
                             onSavePreferences(relayUrl.trim(), hostName.trim())

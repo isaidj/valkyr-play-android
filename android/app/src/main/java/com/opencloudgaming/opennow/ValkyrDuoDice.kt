@@ -13,6 +13,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -88,7 +89,7 @@ internal class DuoDiceSession {
 internal fun duoDiceCommandFromPage(text: String): String? {
     val msg = ValkyrDuoProtocol.parseJsonObject(text) ?: return null
     val op = msg["op"]?.jsonPrimitive?.contentOrNull ?: return null
-    if (op !in setOf("open", "request", "throw", "close")) return null
+    if (op !in setOf("open", "request", "throw", "close", "look")) return null
     return buildJsonObject {
         put("id", "dice")
         put("action", "dice")
@@ -96,9 +97,10 @@ internal fun duoDiceCommandFromPage(text: String): String? {
     }.toString()
 }
 
-internal fun duoDicePageUrl(role: String, hostName: String, guestName: String): String =
+internal fun duoDicePageUrl(role: String, hostName: String, guestName: String, look: String = DuoDiceLook.DEFAULT): String =
     Uri.parse("file:///android_asset/duo-dice/index.html").buildUpon()
         .appendQueryParameter("duo", role)
+        .appendQueryParameter("look", DuoDiceLook.sanitize(look))
         .appendQueryParameter("hn", hostName.take(24))
         .appendQueryParameter("gn", guestName.take(24))
         .build()
@@ -120,7 +122,8 @@ internal fun DuoDiceOverlay(
 ) {
     val visible by session.visible.collectAsState()
     if (!visible) return
-    val url = remember(role, hostName, guestName) { duoDicePageUrl(role, hostName, guestName) }
+    val context = LocalContext.current
+    val url = remember(role, hostName, guestName) { duoDicePageUrl(role, hostName, guestName, DuoDiceLookStore.load(context)) }
     val webViewRef = remember { arrayOfNulls<WebView>(1) }
     AndroidView(
         modifier = modifier.fillMaxSize(),
