@@ -11,6 +11,8 @@ import java.nio.ByteOrder
 
 private const val NVST_AUDIO_PENDING_LIMIT_BYTES = 19_200
 private const val NVST_AUDIO_DIAGNOSTIC_INTERVAL_MS = 5_000L
+/** 40 ms of 48 kHz stereo 16-bit PCM: the longest decoded packet kept for concealment. */
+private const val MAX_CONCEAL_PCM_BYTES = 7_680
 
 /** Android's Opus decoder; partial writes retain PCM within a bounded 100 ms queue. */
 internal class NvstAudioOutput(
@@ -27,6 +29,8 @@ internal class NvstAudioOutput(
     private var droppedOpusPackets = 0L
     private var lastPressureLoggedAtMs = -NVST_AUDIO_DIAGNOSTIC_INTERVAL_MS
     private var appliedMute: Boolean? = null
+    private var lastPcm: ByteArray? = null
+    private var concealedFrames = 0L
 
     init {
         var openedTrack: AudioTrack? = null
@@ -96,29 +100,66 @@ internal class NvstAudioOutput(
                             })
                         }
                     }
-                    if (pending.isEmpty()) writePcm(pcm)
-                    if (pcm.hasRemaining()) {
-                        // A stalled output cannot retain unbounded audio or block the video worker.
-                        val previousDroppedBytes = droppedPcmBytes
-                        while (pending.isNotEmpty() && pendingBytes + pcm.remaining() > NVST_AUDIO_PENDING_LIMIT_BYTES) {
-                            val droppedBytes = pending.removeFirst().remaining()
-                            pendingBytes -= droppedBytes
-                            droppedPcmBytes += droppedBytes
-                        }
-                        if (pcm.remaining() <= NVST_AUDIO_PENDING_LIMIT_BYTES) {
-                            val retained = ByteBuffer.allocateDirect(pcm.remaining()).apply { put(pcm); flip() }
-                            pendingBytes += retained.remaining()
-                            peakPendingBytes = maxOf(peakPendingBytes, pendingBytes)
-                            pending.addLast(retained)
-                        } else {
-                            droppedPcmBytes += pcm.remaining()
-                        }
-                        if (droppedPcmBytes != previousDroppedBytes) {
-                            recordPressure("pcm-queue-overflow")
-                        }
-                    }
+                    rememberLastPcm(pcm)
+                    enqueuePcm(pcm)
                 }
             } finally { codec.releaseOutputBuffer(output, false) }
+        }
+    }
+
+    /**
+     * Fills the hole a lost packet leaves with a faded copy of the last decoded audio, so a
+     * network gap sounds like a short continuation instead of a click. Android's Opus decoder
+     * has no packet-loss concealment of its own.
+     */
+    fun conceal(frames: Int) {
+        val last = lastPcm ?: return
+        drain()
+        repeat(frames.coerceIn(0, 3)) { index ->
+            val startGain = 0.6f * (1f - index / 3f)
+            val endGain = 0.6f * (1f - (index + 1) / 3f)
+            val samples = last.size / 2
+            val faded = ByteBuffer.allocateDirect(last.size).order(ByteOrder.nativeOrder())
+            val source = ByteBuffer.wrap(last).order(ByteOrder.nativeOrder())
+            for (i in 0 until samples) {
+                val gain = startGain + (endGain - startGain) * i / samples
+                faded.putShort((source.getShort(i * 2) * gain).toInt().toShort())
+            }
+            faded.flip()
+            concealedFrames++
+            enqueuePcm(faded)
+        }
+    }
+
+    private fun rememberLastPcm(pcm: ByteBuffer) {
+        val size = pcm.remaining()
+        if (size == 0 || size > MAX_CONCEAL_PCM_BYTES) return
+        val copy = lastPcm?.takeIf { it.size == size } ?: ByteArray(size)
+        pcm.duplicate().get(copy)
+        lastPcm = copy
+    }
+
+    private fun enqueuePcm(pcm: ByteBuffer) {
+        if (pending.isEmpty()) writePcm(pcm)
+        if (pcm.hasRemaining()) {
+            // A stalled output cannot retain unbounded audio or block the video worker.
+            val previousDroppedBytes = droppedPcmBytes
+            while (pending.isNotEmpty() && pendingBytes + pcm.remaining() > NVST_AUDIO_PENDING_LIMIT_BYTES) {
+                val droppedBytes = pending.removeFirst().remaining()
+                pendingBytes -= droppedBytes
+                droppedPcmBytes += droppedBytes
+            }
+            if (pcm.remaining() <= NVST_AUDIO_PENDING_LIMIT_BYTES) {
+                val retained = ByteBuffer.allocateDirect(pcm.remaining()).apply { put(pcm); flip() }
+                pendingBytes += retained.remaining()
+                peakPendingBytes = maxOf(peakPendingBytes, pendingBytes)
+                pending.addLast(retained)
+            } else {
+                droppedPcmBytes += pcm.remaining()
+            }
+            if (droppedPcmBytes != previousDroppedBytes) {
+                recordPressure("pcm-queue-overflow")
+            }
         }
     }
 
@@ -147,7 +188,8 @@ internal class NvstAudioOutput(
 
     private fun diagnosticSummary(event: String): String =
         "NVST audio event=$event droppedOpusPackets=$droppedOpusPackets " +
-            "droppedPcmBytes=$droppedPcmBytes pendingPcmBytes=$pendingBytes peakPendingPcmBytes=$peakPendingBytes"
+            "droppedPcmBytes=$droppedPcmBytes pendingPcmBytes=$pendingBytes peakPendingPcmBytes=$peakPendingBytes " +
+            "concealedFrames=$concealedFrames"
 
     fun close() {
         try {

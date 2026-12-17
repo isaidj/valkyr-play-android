@@ -222,6 +222,8 @@ internal class RustDuoGuestMedia(
             stats.onAudio()
             synchronized(audioLock) {
                 val output = audio ?: NvstAudioOutput(lowLatencyGameAudio = true, recordingAudio = {}).also { audio = it }
+                // The engine marks the packet after a network gap: conceal what was lost.
+                if (!contiguous) output.conceal(1)
                 output.feed(bytes, timestampNs / 1000, false)
                 output.drain()
             }
