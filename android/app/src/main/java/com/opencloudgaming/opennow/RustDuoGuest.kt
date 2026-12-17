@@ -31,6 +31,14 @@ internal object RustDuoGuestBridge {
     /** 0 = needs a keyframe, 1 = first picture shown. */
     @JvmStatic external fun mediaFeedback(kind: Int): Boolean
     @JvmStatic external fun stop()
+    /** Where the engine writes one JSON-lines log per Duo session (guest and host). */
+    @JvmStatic external fun setLogDir(path: String)
+}
+
+/** Duo session logs: Android/data/<app>/files/duo-sessions, reachable over USB file transfer. */
+internal fun configureDuoSessionLogs(context: android.content.Context) {
+    val base = context.getExternalFilesDir(null) ?: context.filesDir
+    runCatching { RustDuoGuestBridge.setLogDir(java.io.File(base, "duo-sessions").absolutePath) }
 }
 
 /** Rust guest only with the Rust engine selected and its library loaded. */

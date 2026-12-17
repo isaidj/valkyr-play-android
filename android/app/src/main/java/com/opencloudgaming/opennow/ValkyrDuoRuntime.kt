@@ -791,6 +791,7 @@ internal class ValkyrDuoGuestClient(
             controllerOnly = controllerOnly,
             videoStatusMessage = "Conectando con el anfitrión...",
         )
+        configureDuoSessionLogs(appContext)
         val media = RustDuoGuestMedia(eglBase, { attachedRenderer }, ::onRustEvent)
         if (!runCatching { RustDuoGuestBridge.start(media) }.getOrDefault(false)) {
             _state.update { it.copy(connecting = false, errorMessage = "No se pudo iniciar Valkyr Duo con la conexión nativa.") }
@@ -1178,6 +1179,7 @@ internal class ValkyrDuoHostClient(
                 allowGuestKbMouse = allowGuestKbMouse,
             ),
         )
+        configureDuoSessionLogs(appContext)
         val started = runCatching { RustDuoBridge.start(this) }.getOrDefault(false)
         if (!started) {
             _state.update { it.copy(active = false, connecting = false, errorMessage = "No se pudo iniciar Valkyr Duo con la conexión nativa.") }

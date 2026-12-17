@@ -278,6 +278,13 @@ fn stop_guest() {
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_com_opencloudgaming_opennow_RustDuoGuestBridge_setLogDir(mut env: JNIEnv, _class: JClass, path: JString) {
+    if let Ok(path) = env.get_string(&path) {
+        opennow_duo::session_log::set_log_dir(String::from(path));
+    }
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_opencloudgaming_opennow_RustDuoGuestBridge_start(env: JNIEnv, _class: JClass, callback: JObject) -> jboolean {
     let (Ok(vm), Ok(callback)) = (env.get_java_vm(), env.new_global_ref(&callback)) else { return 0 };
     let Ok(event_vm) = env.get_java_vm() else { return 0 };
