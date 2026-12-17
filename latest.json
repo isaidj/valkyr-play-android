@@ -1,8 +1,8 @@
 {
-  "versionCode": 249,
-  "versionName": "2.12.8-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.8-valkyr-play/Valkyr-Play-2.12.8-Android.apk",
-  "sha256": "4c0a0b4932ed24c7a4ee40d96ef2b37a2523bfa2dfcf912f8e97950091b9250d",
-  "sizeBytes": 105529731,
-  "notes": "Layout abanico, cruceta radial y correr bloqueado en cualquier direcci\u00f3n"
+  "versionCode": 250,
+  "versionName": "2.12.9-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.9-valkyr-play/Valkyr-Play-2.12.9-Android.apk",
+  "sha256": "f8b8fc9393bbb3cb9c356ceaf86bedabf3386ce9cde7465a04dde20e229aa880",
+  "sizeBytes": 105800600,
+  "notes": "Valkyr Duo: turnos con dados. Bot\u00f3n \ud83c\udfb2 en la barra de Duo: cada uno lanza su dado y el que saca m\u00e1s gana el turno (en modo Relevo el mando pasa solo). Requiere la conexi\u00f3n Nativa NVIDIA."
 }
