@@ -37,7 +37,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Group
@@ -219,6 +221,8 @@ internal fun ValkyrDuoGuestScreen(
     val state by client.state.collectAsState()
     val stats by client.stats.collectAsState()
     var statsOpen by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<DuoNotice?>(null) }
 
     var codeOrLinkInput by remember(initialCodeOrLink) { mutableStateOf(initialCodeOrLink) }
     val remoteRelay by ValkyrDuoRemoteConfig.remoteRelay.collectAsState()
@@ -464,8 +468,8 @@ internal fun ValkyrDuoGuestScreen(
     BackHandler {
         when {
             confirmExit -> confirmExit = false
-            // Same as a normal stream: Back opens the stats panel; leaving is a button in it (or the ✕).
-            state.connected -> statsOpen = !statsOpen
+            // Back opens / closes the Duo menu; leaving is a row in it.
+            state.connected -> menuOpen = !menuOpen
             state.connecting || reconnecting -> leaveSession()
             else -> onExit()
         }
@@ -872,6 +876,16 @@ internal fun ValkyrDuoGuestScreen(
             .onSizeChanged { stageSize = it }
             .onPreviewKeyEvent { keyEvent ->
                 val native = keyEvent.nativeKeyEvent
+                // The menu reads the controller while open; Guide opens it (it is not sent to the host).
+                if (menuOpen || confirmExit) return@onPreviewKeyEvent false
+                if (native.keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
+                    if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) {
+                        physButtons = 0
+                        publishMergedGamepad()
+                        menuOpen = true
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 val mask = when (native.keyCode) {
                     KeyEvent.KEYCODE_BUTTON_A -> GamepadButtonMapping.A
                     KeyEvent.KEYCODE_BUTTON_B -> GamepadButtonMapping.B
@@ -1101,171 +1115,52 @@ internal fun ValkyrDuoGuestScreen(
             )
         }
 
-        // Top Floating Valkyr Duo Guest HUD
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Turn / Mode Status Pill
-            val pillColor = when {
-                !state.hostConnected -> ValkyrAmber
-                state.duo.mode == DuoMode.CoPilot -> ValkyrViolet
-                state.duo.mode == DuoMode.Player2 -> ValkyrCyan
-                state.duo.turn == DuoTurn.Guest -> ValkyrEmerald
-                else -> ValkyrAmber
-            }
-            val pillLabel = when {
-                !state.hostConnected -> "Esperando anfitrión · ${state.roomCode}"
-                state.duo.mode == DuoMode.CoPilot -> "Copiloto"
-                state.duo.mode == DuoMode.Player2 -> "Jugador 2"
-                state.duo.turn == DuoTurn.Guest -> "Tu turno · ${state.duo.guestChar.ifBlank { state.nickname }}"
-                else -> "Turno de ${state.duo.hostChar.ifBlank { state.duo.hostName }}"
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xCC0C101C))
-                    .border(1.dp, pillColor.copy(alpha = 0.7f), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(pillColor))
-                Text(pillLabel, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                if (state.rttMs > 0) {
-                    Text("${state.rttMs}ms", color = Color(0xFF98A2BD), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-                }
-            }
-
-            // Action Buttons (Pedir Mando, ¡Sálvame!, Láser, Táctil, Salir)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (state.hostConnected && state.duo.mode == DuoMode.Relay && state.duo.turn == DuoTurn.Host) {
-                    DuoHudChip(
-                        label = if (state.pendingRequest) "Pidiendo..." else "Pedir",
-                        icon = Icons.Rounded.PanTool,
-                        bg = ValkyrAmber.copy(alpha = 0.35f),
-                        border = ValkyrAmber,
-                        onClick = { client.requestControl() },
-                    )
-                }
-                if (state.hostConnected && client.diceAvailable) {
-                    DuoHudChip(
-                        label = "🎲",
-                        bg = ValkyrAmber.copy(alpha = 0.35f),
-                        border = ValkyrAmber,
-                        onClick = { client.requestDice() },
-                    )
-                }
-                if (state.hostConnected && state.duo.mode == DuoMode.Relay && state.duo.turn == DuoTurn.Guest) {
-                    DuoHudChip(
-                        label = "¡Sálvame!",
-                        icon = Icons.Rounded.PriorityHigh,
-                        bg = ValkyrCrimson.copy(alpha = 0.9f),
-                        border = Color.White.copy(alpha = 0.4f),
-                        onClick = { client.panicHandoff() },
-                    )
-                }
-                Box {
-                    DuoHudChip(
-                        label = guestSelectedPreset?.name?.substringAfter("· ", guestSelectedPreset.name) ?: "Controles",
-                        icon = Icons.Rounded.SportsEsports,
-                        bg = Color(0xBB111626),
-                        border = Color.White.copy(alpha = 0.2f),
-                        onClick = { touchProfileMenuOpen = true },
-                    )
-                    DropdownMenu(expanded = touchProfileMenuOpen, onDismissRequest = { touchProfileMenuOpen = false }) {
-                        guestTouchPresets.forEach { preset ->
-                            DropdownMenuItem(
-                                text = { Text((if (preset.id == guestSelectedPresetId) "● " else "○ ") + preset.name) },
-                                onClick = {
-                                    DuoGuestTouchChoiceStore.save(context, guestGameTitle, preset.id)
-                                    guestSavedPresetId = preset.id
-                                    touchControlsVisible = true
-                                    touchProfileMenuOpen = false
-                                },
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text((if (guestSelectedPresetId == DUO_GUEST_CLASSIC_PAD_ID) "● " else "○ ") + "Mando Valkyr (clásico)") },
-                            onClick = {
-                                DuoGuestTouchChoiceStore.save(context, guestGameTitle, DUO_GUEST_CLASSIC_PAD_ID)
-                                guestSavedPresetId = DUO_GUEST_CLASSIC_PAD_ID
-                                touchControlsVisible = true
-                                touchProfileMenuOpen = false
-                            },
-                        )
-                        if (guestHasKeyboardPresets && !guestKbmAllowed) {
-                            DropdownMenuItem(
-                                text = { Text("Perfiles de teclado: pide al anfitrión «Permitir teclado y ratón»", color = Color(0xFF98A2BD)) },
-                                enabled = false,
-                                onClick = {},
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text("⟳ Recargar desde internet") },
-                            onClick = {
-                                touchProfileMenuOpen = false
-                                guestTouchScope.launch {
-                                    val result = RemoteTouchProfiles.refresh(context, bypassCache = true)
-                                    val msg = when (result) {
-                                        is RemoteTouchRefreshResult.Failed -> "No se pudieron recargar los controles."
-                                        else -> "Controles recargados desde internet."
-                                    }
-                                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                        )
-                    }
-                }
-                DuoHudChip(
-                    label = "",
-                    icon = Icons.Rounded.MyLocation,
-                    bg = if (laserMode) ValkyrCyan.copy(alpha = 0.45f) else Color(0xBB111626),
-                    border = if (laserMode) ValkyrCyan else Color.White.copy(alpha = 0.2f),
-                    onClick = { laserMode = !laserMode },
-                )
-                DuoHudChip(
-                    label = "",
-                    icon = Icons.Rounded.TouchApp,
-                    bg = if (touchControlsVisible) ValkyrViolet.copy(alpha = 0.4f) else Color(0xBB111626),
-                    border = if (touchControlsVisible) ValkyrViolet else Color.White.copy(alpha = 0.2f),
-                    onClick = { touchControlsVisible = !touchControlsVisible },
-                )
-                DuoHudChip(
-                    label = "",
-                    icon = Icons.Rounded.Close,
-                    bg = ValkyrCrimson.copy(alpha = 0.32f),
-                    border = ValkyrCrimson.copy(alpha = 0.6f),
-                    onClick = { confirmExit = true },
-                )
+        // Turn feedback: a light along the screen edge when the turn changes, a faint border while
+        // the host plays. No buttons over the game; everything lives in the Duo menu.
+        val relayTurns = state.hostConnected && state.duo.mode == DuoMode.Relay
+        val myTurn = state.duo.turn == DuoTurn.Guest
+        val turnKey = if (!relayTurns) "" else if (myTurn) "guest" else "host"
+        DuoEdgeGlow(
+            turnKey = turnKey,
+            sweepColor = if (myTurn) DuoMineColor else DuoTheirsColor,
+            resting = relayTurns && !myTurn,
+            modifier = Modifier.fillMaxSize(),
+        )
+        LaunchedEffect(turnKey) {
+            if (turnKey.isBlank()) return@LaunchedEffect
+            notice = if (myTurn) DuoNotice("Tu turno", color = DuoMineColor)
+            else DuoNotice("Turno de ${state.duo.hostChar.ifBlank { state.duo.hostName.ifBlank { "Anfitrión" } }}", color = DuoTheirsColor)
+        }
+        LaunchedEffect(state.bannerMessage) {
+            if (state.bannerMessage.isNotBlank()) {
+                notice = DuoNotice(state.bannerMessage, color = parseAccentColor(state.bannerAccentHex, DuoMineColor))
             }
         }
+        DuoNoticeToast(notice, modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
 
-        // Animated Turn / Panic Banner
-        if (state.bannerMessage.isNotBlank()) {
-            val accent = parseAccentColor(state.bannerAccentHex, ValkyrEmerald)
+        // The only thing on screen: a small handle that opens the Duo menu (also Back, or Guide on a controller).
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 4.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .clickable { menuOpen = true }
+                .semantics { contentDescription = "Menú Valkyr Duo" }
+                .padding(horizontal = 18.dp, vertical = 6.dp),
+        ) {
             Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 56.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xEE0F1422))
-                    .border(1.5.dp, accent, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-            ) {
-                Text(state.bannerMessage, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            }
+                Modifier
+                    .size(width = 34.dp, height = 5.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.35f)),
+            )
         }
 
         if (statsOpen) {
             DuoGuestStatsPanel(
                 state = state,
                 stats = stats,
-                modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 56.dp),
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp),
                 onClose = { statsOpen = false },
                 onLeave = { statsOpen = false; confirmExit = true },
             )
@@ -1278,6 +1173,70 @@ internal fun ValkyrDuoGuestScreen(
             guestName = state.nickname,
             onCommand = client::diceCommand,
         )
+
+        if (menuOpen) {
+            val hostLabel = state.duo.hostName.ifBlank { "Anfitrión" }
+            val presetChoices = guestTouchPresets.map { it.id to it.name } + (DUO_GUEST_CLASSIC_PAD_ID to "Mando Valkyr (clásico)")
+            val currentPresetName = presetChoices.firstOrNull { it.first == guestSelectedPresetId }?.second ?: "Mando Valkyr (clásico)"
+            val entries = buildList {
+                add(DuoMenuEntry("Volver al juego", icon = Icons.Rounded.SportsEsports) { menuOpen = false })
+                if (relayTurns) {
+                    if (myTurn) {
+                        add(DuoMenuEntry("¡Sálvame! Devolver el mando", "$hostLabel toma el control al instante", Icons.Rounded.PriorityHigh) {
+                            client.panicHandoff(); menuOpen = false
+                        })
+                    } else {
+                        add(DuoMenuEntry(
+                            if (state.pendingRequest) "Pidiendo el mando…" else "Pedir el mando",
+                            "$hostLabel decide si te lo pasa", Icons.Rounded.PanTool, tone = "accent",
+                            enabled = !state.pendingRequest,
+                        ) {
+                            client.requestControl()
+                            notice = DuoNotice("Pediste el mando", "$hostLabel decide", DuoTheirsColor)
+                            menuOpen = false
+                        })
+                    }
+                }
+                if (state.hostConnected && client.diceAvailable) {
+                    add(DuoMenuEntry("Dados", "Decidan a la suerte quién juega", Icons.Rounded.Casino) {
+                        client.requestDice(); menuOpen = false
+                    })
+                }
+                add(DuoMenuEntry("Controles táctiles", currentPresetName, Icons.Rounded.TouchApp, switchOn = touchControlsVisible) {
+                    touchControlsVisible = !touchControlsVisible
+                })
+                if (touchControlsVisible && presetChoices.size > 1) {
+                    add(DuoMenuEntry("Cambiar controles", "Siguiente: " + presetChoices[(presetChoices.indexOfFirst { it.first == guestSelectedPresetId } + 1).mod(presetChoices.size)].second, Icons.Rounded.Tune) {
+                        val next = presetChoices[(presetChoices.indexOfFirst { it.first == guestSelectedPresetId } + 1).mod(presetChoices.size)]
+                        DuoGuestTouchChoiceStore.save(context, guestGameTitle, next.first)
+                        guestSavedPresetId = next.first
+                    })
+                }
+                add(DuoMenuEntry("Láser", "Toca la pantalla para señalar", Icons.Rounded.MyLocation, switchOn = laserMode) {
+                    laserMode = !laserMode
+                })
+                add(DuoMenuEntry("Estadísticas", icon = Icons.Rounded.Insights, switchOn = statsOpen) { statsOpen = !statsOpen })
+                add(DuoMenuEntry("Salir de la partida", icon = Icons.Rounded.Close, tone = "danger") {
+                    menuOpen = false; confirmExit = true
+                })
+            }
+            val status = when {
+                !state.hostConnected -> "Sala ${state.roomCode} · esperando al anfitrión"
+                state.duo.mode == DuoMode.CoPilot -> "Copiloto con $hostLabel"
+                state.duo.mode == DuoMode.Player2 -> "Jugador 2 con $hostLabel"
+                myTurn -> "Juegas tú"
+                else -> "Juega ${state.duo.hostChar.ifBlank { hostLabel }}"
+            } + if (state.rttMs > 0) " · ${state.rttMs} ms" else ""
+            DuoGuestMenu(
+                title = state.duo.gameTitle.ifBlank { "Valkyr Duo" },
+                status = status,
+                entries = entries,
+                onDismiss = {
+                    menuOpen = false
+                    runCatching { stageFocusRequester.requestFocus() }
+                },
+            )
+        }
     }
 }
 
