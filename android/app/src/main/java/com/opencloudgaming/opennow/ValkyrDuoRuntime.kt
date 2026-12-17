@@ -723,6 +723,35 @@ internal class ValkyrDuoGuestClient(
         if (snapshot.isNeutral) sendControl(encoded) else sendInput(encoded)
     }
 
+    /** The host lets this guest use keyboard and mouse, and it is the guest's turn. */
+    val canUseKbMouse: Boolean
+        get() = rustActive && _state.value.canControl && _state.value.duo.allowGuestKbMouse
+
+    /** Windows virtual key + GFN modifier mask (see [InputEncoder.mapKeyboardPayload]). */
+    fun sendKey(virtualKey: Int, modifiers: Int, pressed: Boolean) {
+        // A release always goes out, so a key can't stay stuck if permission changes mid-press.
+        if (!pressed && rustActive) {
+            runCatching { RustDuoGuestBridge.key(virtualKey, modifiers, false) }
+            return
+        }
+        if (canUseKbMouse) runCatching { RustDuoGuestBridge.key(virtualKey, modifiers, true) }
+    }
+
+    fun sendMouseMove(dx: Int, dy: Int): Boolean {
+        if (!canUseKbMouse) return false
+        return runCatching { RustDuoGuestBridge.mouseMove(dx, dy) }.isSuccess
+    }
+
+    fun sendMouseButton(button: Int, pressed: Boolean): Boolean {
+        if (!pressed && rustActive) return runCatching { RustDuoGuestBridge.mouseButton(button, false) }.isSuccess
+        if (!canUseKbMouse) return false
+        return runCatching { RustDuoGuestBridge.mouseButton(button, true) }.isSuccess
+    }
+
+    fun sendMouseWheel(delta: Int) {
+        if (canUseKbMouse) runCatching { RustDuoGuestBridge.mouseWheel(0, delta) }
+    }
+
     fun sendNeutralGamepadNow() {
         lastSentPad = DuoGamepadSnapshot.Neutral
         padSeq += 1
@@ -905,7 +934,7 @@ internal class ValkyrDuoHostClient(
         videoMode: DuoVideoMode = DuoVideoMode.WebRtc,
         hostChar: String = "",
         guestChar: String = "",
-        allowGuestKbMouse: Boolean = false,
+        allowGuestKbMouse: Boolean = true,
         hostAvatar: String = "",
     ) {
         stop()

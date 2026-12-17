@@ -328,6 +328,55 @@ pub extern "system" fn Java_com_opencloudgaming_opennow_RustDuoGuestBridge_gamep
     }
 }
 
+fn push_guest_input(input: CapturedInput) {
+    let queue = GUEST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|g| Arc::clone(&g.input));
+    if let Some(queue) = queue {
+        queue.push(input);
+    }
+}
+
+fn clamp_i16(value: jint) -> i16 {
+    value.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16
+}
+
+/// A key of the guest's keyboard (touch preset or physical), as a Windows virtual key. The host
+/// only applies it when it allows the guest's keyboard and mouse.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_opencloudgaming_opennow_RustDuoGuestBridge_key(
+    _env: JNIEnv, _class: JClass, virtual_key: jint, modifiers: jint, pressed: jboolean,
+) {
+    push_guest_input(CapturedInput::Key {
+        virtual_key: virtual_key.clamp(0, 0xFFFF) as u16,
+        modifiers: modifiers.clamp(0, 0xFFFF) as u16,
+        pressed: pressed != 0,
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_opencloudgaming_opennow_RustDuoGuestBridge_mouseMove(_env: JNIEnv, _class: JClass, dx: jint, dy: jint) {
+    if dx != 0 || dy != 0 {
+        push_guest_input(CapturedInput::MouseMove { delta_x: clamp_i16(dx), delta_y: clamp_i16(dy) });
+    }
+}
+
+/// GFN mouse buttons: 1 left, 2 middle, 3 right, 4/5 side.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_opencloudgaming_opennow_RustDuoGuestBridge_mouseButton(
+    _env: JNIEnv, _class: JClass, button: jint, pressed: jboolean,
+) {
+    if (1..=5).contains(&button) {
+        push_guest_input(CapturedInput::MouseButton { button: button as u8, pressed: pressed != 0 });
+    }
+}
+
+/// 120 = one notch up.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_opencloudgaming_opennow_RustDuoGuestBridge_mouseWheel(_env: JNIEnv, _class: JClass, dx: jint, dy: jint) {
+    if dx != 0 || dy != 0 {
+        push_guest_input(CapturedInput::MouseWheel { delta_x: clamp_i16(dx), delta_y: clamp_i16(dy) });
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_opencloudgaming_opennow_RustDuoGuestBridge_mediaFeedback(_env: JNIEnv, _class: JClass, kind: jint) -> jboolean {
     report_feedback(kind) as jboolean

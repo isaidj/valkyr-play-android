@@ -28,6 +28,13 @@ internal object RustDuoGuestBridge {
     @JvmStatic external fun gamepad(
         controllerId: Int, bitmap: Int, buttons: Int, lt: Int, rt: Int, lx: Int, ly: Int, rx: Int, ry: Int,
     )
+    /** Keyboard and mouse; the host applies them only while it allows the guest's keyboard and mouse. */
+    @JvmStatic external fun key(virtualKey: Int, modifiers: Int, pressed: Boolean)
+    @JvmStatic external fun mouseMove(dx: Int, dy: Int)
+    /** 1 left, 2 middle, 3 right. */
+    @JvmStatic external fun mouseButton(button: Int, pressed: Boolean)
+    /** 120 = one notch up. */
+    @JvmStatic external fun mouseWheel(dx: Int, dy: Int)
     /** 0 = needs a keyframe, 1 = first picture shown. */
     @JvmStatic external fun mediaFeedback(kind: Int): Boolean
     @JvmStatic external fun stop()

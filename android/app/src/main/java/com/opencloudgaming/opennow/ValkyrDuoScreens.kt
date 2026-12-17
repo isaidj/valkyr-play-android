@@ -254,8 +254,9 @@ internal fun ValkyrDuoGuestScreen(
         RemoteTouchProfiles.refresh(context, bypassCache = false)
     }
     val guestGameTitle = state.duo.gameTitle
-    val guestTouchPresets = remember(guestGameTitle, remoteTouchProfiles) {
-        duoGuestTouchPresets(guestGameTitle, remoteTouchProfiles)
+    val guestKbmAllowed = state.duo.allowGuestKbMouse
+    val guestTouchPresets = remember(guestGameTitle, remoteTouchProfiles, guestKbmAllowed) {
+        duoGuestTouchPresets(guestGameTitle, remoteTouchProfiles, allowKeyboard = guestKbmAllowed)
     }
     val guestHasKeyboardPresets = remember(guestGameTitle, remoteTouchProfiles) {
         duoGuestHasKeyboardPresets(guestGameTitle, remoteTouchProfiles)
@@ -411,8 +412,30 @@ internal fun ValkyrDuoGuestScreen(
         )
     }
 
+    val guestKbmSink = remember(client) {
+        object : DuoGuestKbmSink {
+            override fun sendKey(virtualKey: Int, modifiers: Int, pressed: Boolean) = client.sendKey(virtualKey, modifiers, pressed)
+            override fun sendMouseMove(dx: Int, dy: Int) = client.sendMouseMove(dx, dy)
+            override fun sendMouseButton(button: Int, pressed: Boolean) = client.sendMouseButton(button, pressed)
+            override fun sendMouseWheel(delta: Int) = client.sendMouseWheel(delta)
+        }
+    }
+    val guestKeyboard = remember(guestKbmSink) { DuoGuestKeyboardState(guestKbmSink) }
+    val guestMouseButtons = remember(guestKbmSink) { DuoGuestMouseButtons(guestKbmSink) }
+    val guestTouchMouse = remember(guestKbmSink) { DuoGuestTouchMouseOutput(guestKbmSink, guestMouseButtons, guestTouchScope) }
+    // Losing the turn or the host's permission lets go of every key and mouse button.
+    LaunchedEffect(state.canControl, guestKbmAllowed) {
+        if (!state.canControl || !guestKbmAllowed) {
+            guestKeyboard.releaseAll()
+            guestMouseButtons.releaseAll()
+        }
+    }
     val guestProfileInput = remember {
-        DuoGuestTouchInput { snap ->
+        DuoGuestTouchInput(
+            keyboard = guestKeyboard,
+            mouseButtons = guestMouseButtons,
+            wheel = { guestKbmSink.sendMouseWheel(it) },
+        ) { snap ->
             touchButtons = snap.buttons
             touchLt = snap.leftTrigger
             touchRt = snap.rightTrigger
@@ -868,7 +891,20 @@ internal fun ValkyrDuoGuestScreen(
                     else -> 0
                 }
                 val isTriggerKey = native.keyCode == KeyEvent.KEYCODE_BUTTON_L2 || native.keyCode == KeyEvent.KEYCODE_BUTTON_R2
-                if (mask == 0 && !isTriggerKey) return@onPreviewKeyEvent false
+                if (mask == 0 && !isTriggerKey) {
+                    // A physical keyboard on the phone plays when the host allows keyboard and mouse.
+                    val fromKeyboard = native.device?.let { duoIsPhysicalKeyboard(it) } == true
+                    if (!fromKeyboard || !guestKbmAllowed || !state.canControl || native.keyCode in DUO_SYSTEM_KEYS) {
+                        return@onPreviewKeyEvent false
+                    }
+                    if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount > 0) return@onPreviewKeyEvent true
+                    val down = native.action == KeyEvent.ACTION_DOWN
+                    if (InputEncoder.mapKeyboardPayload(native.keyCode, unicode = 0, scanCode = 0) == null) {
+                        return@onPreviewKeyEvent false
+                    }
+                    guestKeyboard.set(native.keyCode, "physical-keyboard", down)
+                    return@onPreviewKeyEvent true
+                }
                 val down = native.action == KeyEvent.ACTION_DOWN
                 if (mask != 0) {
                     physButtons = if (down) (physButtons or mask) else (physButtons and mask.inv())
@@ -1032,7 +1068,7 @@ internal fun ValkyrDuoGuestScreen(
         if (touchControlsVisible && !laserMode && guestSelectedControls != null) {
             TouchOverlay(
                 client = guestProfileInput,
-                mouseOutput = DuoGuestNoMouseOutput,
+                mouseOutput = guestTouchMouse,
                 touch = guestSelectedControls,
                 onButtonTone = {},
                 layoutEditing = false,
@@ -1162,9 +1198,9 @@ internal fun ValkyrDuoGuestScreen(
                                 touchProfileMenuOpen = false
                             },
                         )
-                        if (guestHasKeyboardPresets) {
+                        if (guestHasKeyboardPresets && !guestKbmAllowed) {
                             DropdownMenuItem(
-                                text = { Text("Perfiles de teclado: llegan pronto", color = Color(0xFF98A2BD)) },
+                                text = { Text("Perfiles de teclado: pide al anfitrión «Permitir teclado y ratón»", color = Color(0xFF98A2BD)) },
                                 enabled = false,
                                 onClick = {},
                             )
@@ -2108,15 +2144,11 @@ internal fun ValkyrDuoHostDialog(
     }
 }
 
-/** The guest sends gamepad input only; profile mouse output goes nowhere. */
-private object DuoGuestNoMouseOutput : TouchMouseOutput {
-    override val settings: StreamSettings = StreamSettings()
-    override fun setTouchMouseButton(pressed: Boolean): Boolean = false
-    override fun setDirectClickMouseButton(pressed: Boolean): Boolean = false
-    override fun sendDirectClickMousePosition(position: AbsoluteMousePosition): Boolean = false
-    override fun sendDirectClickMouseClick(position: AbsoluteMousePosition) = Unit
-    override fun sendRawMouseMove(dx: Int, dy: Int): Boolean = false
-    override fun sendTouchMouseClick() = Unit
-    override fun sendTouchMouseRightClick() = Unit
-    override fun sendTouchMouseWheel(delta: Int) = Unit
-}
+/** Phone keys that stay with Android (Back opens the stats panel, volume, power...). */
+private val DUO_SYSTEM_KEYS = setOf(
+    KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN,
+    KeyEvent.KEYCODE_VOLUME_MUTE, KeyEvent.KEYCODE_POWER, KeyEvent.KEYCODE_APP_SWITCH, KeyEvent.KEYCODE_MENU,
+)
+
+private fun duoIsPhysicalKeyboard(device: InputDevice): Boolean =
+    !device.isVirtual && device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC

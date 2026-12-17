@@ -2,20 +2,23 @@ package com.opencloudgaming.opennow
 
 import android.content.Context
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** The guest's original fixed pad, always offered next to the game's own gamepad profiles. */
 internal const val DUO_GUEST_CLASSIC_PAD_ID = "duo_classic_pad"
 
 /**
- * Gamepad-mode presets of the host's game. The Android guest can only send gamepad input, so
- * keyboard presets are left out (they arrive with a guest keyboard bridge).
+ * Presets of the host's game the guest can use. Keyboard presets need the host's permission for the
+ * guest's keyboard and mouse ("Permitir teclado y ratón"); without it only gamepad presets show.
  */
 internal fun duoGuestTouchPresets(
     gameTitle: String?,
     remote: List<RemoteGameTouchProfile> = RemoteTouchProfiles.profiles.value,
+    allowKeyboard: Boolean = false,
 ): List<TouchControlPreset> {
     val profile = curatedGameTouchProfileForTitle(gameTitle, remote) ?: return emptyList()
-    return (listOf(profile.primaryPreset) + profile.alternatePresets).filterNot { it.controls.keyboardModeEnabled }
+    return (listOf(profile.primaryPreset) + profile.alternatePresets)
+        .filter { allowKeyboard || !it.controls.keyboardModeEnabled }
 }
 
 internal fun duoGuestHasKeyboardPresets(
@@ -47,11 +50,103 @@ internal object DuoGuestTouchChoiceStore {
     }
 }
 
+/** Where the guest's keyboard and mouse go (the Duo guest client). */
+internal interface DuoGuestKbmSink {
+    fun sendKey(virtualKey: Int, modifiers: Int, pressed: Boolean)
+    fun sendMouseMove(dx: Int, dy: Int): Boolean
+    fun sendMouseButton(button: Int, pressed: Boolean): Boolean
+    fun sendMouseWheel(delta: Int)
+}
+
 /**
- * Turns the shared touch overlay's gamepad calls into the guest's gamepad snapshot. Each button
- * stays down while any on-screen source holds it, as in solo play.
+ * Android key codes held by touch buttons or a physical keyboard, sent as Windows virtual keys.
+ * A key stays down while any source holds it, as in solo play.
  */
-internal class DuoGuestTouchInput(private val onChange: (DuoGamepadSnapshot) -> Unit) : TouchOverlayInput {
+internal class DuoGuestKeyboardState(private val sink: DuoGuestKbmSink) {
+    private val sources = mutableMapOf<Int, MutableSet<String>>()
+
+    fun set(keyCode: Int, sourceId: String, pressed: Boolean) {
+        val payload = InputEncoder.mapKeyboardPayload(keyCode, unicode = 0, scanCode = 0) ?: return
+        val held = sources.getOrPut(keyCode) { mutableSetOf() }
+        val wasDown = held.isNotEmpty()
+        if (pressed) held.add(sourceId) else held.remove(sourceId)
+        if (held.isEmpty()) sources.remove(keyCode)
+        val isDown = held.isNotEmpty()
+        if (wasDown == isDown) return
+        sink.sendKey(payload.keycode, keyboardModifierMaskForKeys(sources.keys), isDown)
+    }
+
+    fun releaseAll() {
+        val held = sources.keys.toList()
+        sources.clear()
+        held.forEach { keyCode ->
+            InputEncoder.mapKeyboardPayload(keyCode, unicode = 0, scanCode = 0)?.let { sink.sendKey(it.keycode, 0, false) }
+        }
+    }
+}
+
+/** Mouse buttons held by touch sources; a button is down while any source holds it. */
+internal class DuoGuestMouseButtons(private val sink: DuoGuestKbmSink) {
+    private val sources = mutableMapOf<Int, MutableSet<String>>()
+
+    fun set(button: Int, sourceId: String, pressed: Boolean): Boolean {
+        if (button !in 1..3) return false
+        val held = sources.getOrPut(button) { mutableSetOf() }
+        val wasDown = held.isNotEmpty()
+        if (pressed) held.add(sourceId) else held.remove(sourceId)
+        if (held.isEmpty()) sources.remove(button)
+        val isDown = held.isNotEmpty()
+        if (wasDown == isDown) return true
+        return sink.sendMouseButton(button, isDown)
+    }
+
+    fun releaseAll() {
+        val held = sources.keys.toList()
+        sources.clear()
+        held.forEach { sink.sendMouseButton(it, false) }
+    }
+}
+
+/** Touch mouse of the shared overlay (camera drags, taps, wheel) sent to the host as relative mouse. */
+internal class DuoGuestTouchMouseOutput(
+    private val sink: DuoGuestKbmSink,
+    private val buttons: DuoGuestMouseButtons,
+    private val scope: kotlinx.coroutines.CoroutineScope,
+) : TouchMouseOutput {
+    override val settings: StreamSettings = StreamSettings()
+    override fun setTouchMouseButton(pressed: Boolean): Boolean = buttons.set(1, "touch-mouse-pad", pressed)
+    override fun setDirectClickMouseButton(pressed: Boolean): Boolean = buttons.set(1, "touch-mouse-pad", pressed)
+    // Direct click needs absolute positions, which Duo does not carry.
+    override fun sendDirectClickMousePosition(position: AbsoluteMousePosition): Boolean = false
+    override fun sendDirectClickMouseClick(position: AbsoluteMousePosition) = sendTouchMouseClick()
+    override fun sendRawMouseMove(dx: Int, dy: Int): Boolean = sink.sendMouseMove(dx, dy)
+    override fun sendTouchMouseClick() = click(1)
+    override fun sendTouchMouseRightClick() = click(3)
+    override fun sendTouchMouseWheel(delta: Int) = sink.sendMouseWheel(delta)
+
+    private fun click(button: Int) {
+        val sourceId = "touch-mouse-click-$button-${System.nanoTime()}"
+        scope.launch {
+            try {
+                if (buttons.set(button, sourceId, true)) kotlinx.coroutines.delay(60L)
+            } finally {
+                buttons.set(button, sourceId, false)
+            }
+        }
+    }
+}
+
+/**
+ * Turns the shared touch overlay's calls into the guest's gamepad snapshot, and its keyboard and
+ * mouse buttons into keyboard/mouse input for the host. Each button stays down while any on-screen
+ * source holds it, as in solo play.
+ */
+internal class DuoGuestTouchInput(
+    private val keyboard: DuoGuestKeyboardState? = null,
+    private val mouseButtons: DuoGuestMouseButtons? = null,
+    private val wheel: ((Int) -> Unit)? = null,
+    private val onChange: (DuoGamepadSnapshot) -> Unit,
+) : TouchOverlayInput {
     private val buttonSources = mutableMapOf<Int, MutableSet<String>>()
     private val leftTriggerSources = mutableSetOf<String>()
     private val rightTriggerSources = mutableSetOf<String>()
@@ -86,6 +181,8 @@ internal class DuoGuestTouchInput(private val onChange: (DuoGamepadSnapshot) -> 
         leftStickSources.clear()
         leftStick = StickInput()
         rightStick = StickInput()
+        keyboard?.releaseAll()
+        mouseButtons?.releaseAll()
         publish()
     }
 
@@ -119,7 +216,14 @@ internal class DuoGuestTouchInput(private val onChange: (DuoGamepadSnapshot) -> 
         publish()
     }
 
-    override fun setVirtualKeyboardKeyFromSource(keyCode: Int, sourceId: String, pressed: Boolean) = Unit
+    override fun setVirtualKeyboardKeyFromSource(keyCode: Int, sourceId: String, pressed: Boolean) {
+        keyboard?.set(keyCode, "touch-$sourceId", pressed)
+    }
 
-    override fun setVirtualMouseButtonFromSource(button: Int, sourceId: String, pressed: Boolean): Boolean = false
+    override fun setVirtualMouseButtonFromSource(button: Int, sourceId: String, pressed: Boolean): Boolean =
+        mouseButtons?.set(button, "touch-$sourceId", pressed) ?: false
+
+    override fun sendVirtualMouseWheel(delta: Int) {
+        wheel?.invoke(delta)
+    }
 }
