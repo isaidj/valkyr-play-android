@@ -1,8 +1,8 @@
 {
-  "versionCode": 250,
-  "versionName": "2.12.9-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.9-valkyr-play/Valkyr-Play-2.12.9-Android.apk",
-  "sha256": "f8b8fc9393bbb3cb9c356ceaf86bedabf3386ce9cde7465a04dde20e229aa880",
-  "sizeBytes": 105800600,
-  "notes": "Valkyr Duo: turnos con dados. Bot\u00f3n \ud83c\udfb2 en la barra de Duo: cada uno lanza su dado y el que saca m\u00e1s gana el turno (en modo Relevo el mando pasa solo). Requiere la conexi\u00f3n Nativa NVIDIA."
+  "versionCode": 251,
+  "versionName": "2.12.10-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.10-valkyr-play/Valkyr-Play-2.12.10-Android.apk",
+  "sha256": "fa74d7685db2272a295fb381bd631855801b9acabcf5ce55e8457805b3f9e6b8",
+  "sizeBytes": 105997864,
+  "notes": "Dados de Duo en el perfil y mesa en horizontal, video del invitado centrado, logs de sesi\u00f3n Duo"
 }
