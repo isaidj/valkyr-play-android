@@ -47,7 +47,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
@@ -105,6 +107,25 @@ internal fun DuoEdgeGlow(
         if (a <= 0f) return@Canvas
         val w = size.width
         val h = size.height
+        // Where the two beams meet (bottom center) the light settles in a soft, flat bloom.
+        val bloom = ((progress.value - 0.6f) / 0.4f).coerceIn(0f, 1f)
+        if (bloom > 0f) {
+            val strength = kotlin.math.sin(bloom * Math.PI.toFloat()) * 0.55f * a
+            val radius = minOf(w * 0.28f, 360.dp.toPx()) * (0.45f + 0.55f * bloom)
+            scale(scaleX = 1f, scaleY = 0.16f, pivot = Offset(w / 2, h)) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        0f to sweepColor.copy(alpha = strength),
+                        0.45f to sweepColor.copy(alpha = strength * 0.33f),
+                        1f to Color.Transparent,
+                        center = Offset(w / 2, h),
+                        radius = radius,
+                    ),
+                    radius = radius,
+                    center = Offset(w / 2, h),
+                )
+            }
+        }
         val i = 2.dp.toPx()
         val half = w + h - 2 * i
         val beam = maxOf(80.dp.toPx(), half * 0.34f)
