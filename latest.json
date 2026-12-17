@@ -1,8 +1,8 @@
 {
-  "versionCode": 252,
-  "versionName": "2.12.11-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.11-valkyr-play/Valkyr-Play-2.12.11-Android.apk",
-  "sha256": "8ed59030e609e598f63fda356c04ff88097cfeeb1c9c9ec60d3fc3737735fc2a",
+  "versionCode": 253,
+  "versionName": "2.12.12-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.12-valkyr-play/Valkyr-Play-2.12.12-Android.apk",
+  "sha256": "ce8b7b21a0f94ae9fc4d3c81964aca91068fee69be527188b378ea2324f8a0ba",
   "sizeBytes": 106063400,
-  "notes": "Duo: invitado con teclado y mouse, pantalla limpia con men\u00fa Duo navegable con el mando y luz en el borde al cambiar de turno"
+  "notes": "Duo: el sonido del invitado ya no se corta cuando se pierde un paquete en la red"
 }
