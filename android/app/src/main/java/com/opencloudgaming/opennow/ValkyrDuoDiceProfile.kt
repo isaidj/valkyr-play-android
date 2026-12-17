@@ -146,6 +146,11 @@ internal fun DuoDicePickerDialog(look: String, onDone: (String) -> Unit, onDismi
             factory = { ctx ->
                 WebView(ctx).apply {
                     webViewRef[0] = this
+                    // Fill the dialog from the first layout: a wrap-content WebView starts near 0 px tall.
+                    layoutParams = android.view.ViewGroup.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
                     setBackgroundColor(AndroidColor.TRANSPARENT)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
