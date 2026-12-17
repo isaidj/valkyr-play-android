@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -926,8 +927,13 @@ internal fun ValkyrDuoGuestScreen(
     ) {
         val showVideo = !state.controllerOnly && state.duo.videoMode == DuoVideoMode.WebRtc
         if (showVideo) {
+            // The renderer crops the frame to whatever size it is laid out at. Laid out at the
+            // whole (wider) phone screen it cut off the top and bottom of a 16:9 stream, so let it
+            // measure itself to the video's aspect (loose constraints) and center it: black bars
+            // at the sides instead of a cropped picture.
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.wrapContentSize(),
                 factory = { ctx ->
                     SurfaceViewRenderer(ctx).apply {
                         init(client.eglBase.eglBaseContext, null)
@@ -941,6 +947,7 @@ internal fun ValkyrDuoGuestScreen(
                     runCatching { renderer.release() }
                 },
             )
+            }
         }
 
         // Controller-Only or Waiting Backdrop
