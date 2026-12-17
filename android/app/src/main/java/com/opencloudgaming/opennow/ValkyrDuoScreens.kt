@@ -1126,16 +1126,7 @@ internal fun ValkyrDuoGuestScreen(
             resting = relayTurns && !myTurn,
             modifier = Modifier.fillMaxSize(),
         )
-        LaunchedEffect(turnKey) {
-            if (turnKey.isBlank()) return@LaunchedEffect
-            notice = if (myTurn) DuoNotice("Tu turno", color = DuoMineColor)
-            else DuoNotice("Turno de ${state.duo.hostChar.ifBlank { state.duo.hostName.ifBlank { "Anfitrión" } }}", color = DuoTheirsColor)
-        }
-        LaunchedEffect(state.bannerMessage) {
-            if (state.bannerMessage.isNotBlank()) {
-                notice = DuoNotice(state.bannerMessage, color = parseAccentColor(state.bannerAccentHex, DuoMineColor))
-            }
-        }
+        // Turn changes are only the edge light: no text over the game.
         DuoNoticeToast(notice, modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
 
         // The only thing on screen: a small handle that opens the Duo menu (also Back, or Guide on a controller).

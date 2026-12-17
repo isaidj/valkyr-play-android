@@ -87,8 +87,8 @@ internal fun DuoEdgeGlow(
         }
         if (turnKey.isBlank()) return@LaunchedEffect
         progress.snapTo(0f)
-        beamAlpha.snapTo(1f)
-        progress.animateTo(1f, tween(1250, easing = FastOutSlowInEasing))
+        beamAlpha.snapTo(0.8f)
+        progress.animateTo(1f, tween(1600, easing = FastOutSlowInEasing))
         beamAlpha.animateTo(0f, tween(220))
     }
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -122,8 +122,8 @@ internal fun DuoEdgeGlow(
             val measure = PathMeasure().apply { setPath(path, false) }
             val segment = Path()
             measure.getSegment(start, end, segment, true)
-            drawPath(segment, sweepColor.copy(alpha = 0.18f * a), style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round))
-            drawPath(segment, sweepColor.copy(alpha = a), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(segment, sweepColor.copy(alpha = 0.10f * a), style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(segment, sweepColor.copy(alpha = a), style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
         }
     }
 }
