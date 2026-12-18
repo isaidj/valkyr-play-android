@@ -62,6 +62,20 @@ class RustDuoGuestTest {
     }
 
     @Test
+    fun healthIsLocalAndClearsAtStop() {
+        val event = ValkyrDuoProtocol.parseJsonObject(
+            """{"event":"health","videoGap":80,"audioGap":12,"inputBatch":4,"advise":true}""",
+        )!!
+        val active = ValkyrDuoGuestUiState().withRustGuestEvent(event, 0L) { 1L }
+        assertEquals("80 / 12 ms · 4", active.healthSummary)
+        assertTrue(active.lowerRateSuggested)
+        val stop = ValkyrDuoProtocol.parseJsonObject("""{"event":"stopped"}""")!!
+        val ended = active.withRustGuestEvent(stop, 0L) { 1L }
+        assertFalse(ended.lowerRateSuggested)
+        assertEquals("", ended.healthSummary)
+    }
+
+    @Test
     fun stoppedEventClearsTheSession() {
         val stopped = ValkyrDuoProtocol.parseJsonObject("""{"type":"valkyr-duo-guest-event","event":"stopped"}""")!!
         val state = ValkyrDuoGuestUiState(connected = true, hostConnected = true, hasVideoFrame = true, rttMs = 30)
