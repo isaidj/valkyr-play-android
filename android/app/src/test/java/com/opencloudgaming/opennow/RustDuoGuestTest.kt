@@ -63,6 +63,13 @@ class RustDuoGuestTest {
 
     @Test
     fun healthIsLocalAndClearsAtStop() {
+        // Serialized by guest_kbm_e2e on a local control-only session.
+        val captured = ValkyrDuoProtocol.parseJsonObject(
+            """{"advise":false,"audioGap":0,"event":"health","inputBatch":6,"peak":0,"reports":0,"type":"valkyr-duo-guest-event","videoGap":0}""",
+        )!!
+        val initial = ValkyrDuoGuestUiState().withRustGuestEvent(captured, 0L) { 1L }
+        assertEquals("0 / 0 ms · 6", initial.healthSummary)
+        assertFalse(initial.lowerRateSuggested)
         val event = ValkyrDuoProtocol.parseJsonObject(
             """{"event":"health","videoGap":80,"audioGap":12,"inputBatch":4,"advise":true}""",
         )!!
