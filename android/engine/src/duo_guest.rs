@@ -231,6 +231,13 @@ impl GuestMediaSession for AndroidGuestSession {
         self.lanes.push(frame);
     }
 
+    // The next onGuestMediaStart releases the old decoder. Keep the current
+    // AudioTrack on this same peer, but join both old lanes before switching.
+    fn reconfigure(self: Box<Self>) {
+        self.lanes.close();
+        *FEEDBACK.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
     fn stop(self: Box<Self>) {
         let Self { media, lanes } = *self;
         lanes.close();

@@ -325,6 +325,7 @@ internal fun ValkyrDuoGuestUiState.withRustGuestEvent(event: JsonObject, nowMs: 
                 controllerOnly = bool("controllerOnly") ?: controllerOnly,
                 hasVideoFrame = bool("hasVideo") ?: hasVideoFrame,
                 transportPath = (str("transportPath") ?: transportPath).uppercase(),
+                adaptiveKbps = if (hostConnected) adaptiveKbps else 0,
                 rttMs = event["rttMs"]?.jsonPrimitive?.intOrNull ?: if (hostConnected) rttMs else -1,
                 duo = duo.copy(
                     mode = DuoMode.fromWire(str("mode") ?: duo.mode.wire),
@@ -339,6 +340,11 @@ internal fun ValkyrDuoGuestUiState.withRustGuestEvent(event: JsonObject, nowMs: 
             )
         }
         "rtt" -> copy(rttMs = event["rttMs"]?.jsonPrimitive?.intOrNull ?: rttMs)
+        "quality" -> copy(
+            adaptiveKbps = if (bool("adapted") == true) {
+                event["kbps"]?.jsonPrimitive?.intOrNull?.coerceIn(0, 6000) ?: 0
+            } else 0,
+        )
         "health" -> copy(
             healthSummary = "${str("videoGap")} / ${str("audioGap")} ms · ${str("inputBatch")}",
             lowerRateSuggested = bool("advise") == true,
@@ -347,7 +353,7 @@ internal fun ValkyrDuoGuestUiState.withRustGuestEvent(event: JsonObject, nowMs: 
         "banner" -> copy(bannerMessage = str("message").orEmpty(), bannerAccentHex = str("accent") ?: bannerAccentHex)
         "request-response" -> copy(pendingRequest = false)
         "error" -> copy(errorMessage = str("message").orEmpty(), connecting = false)
-        "stopped" -> copy(healthSummary = "", lowerRateSuggested = false, connected = false, connecting = false, hostConnected = false, hasVideoFrame = false, pendingRequest = false, rttMs = -1)
+        "stopped" -> copy(adaptiveKbps = 0, healthSummary = "", lowerRateSuggested = false, connected = false, connecting = false, hostConnected = false, hasVideoFrame = false, pendingRequest = false, rttMs = -1)
         "laser-ping" -> {
             val ping = DuoLaserPing(
                 id = nextPingId(),

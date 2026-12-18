@@ -83,6 +83,16 @@ class RustDuoGuestTest {
     }
 
     @Test
+    fun adaptiveRateTracksGuestOnlyAndClears() {
+        fun apply(st: ValkyrDuoGuestUiState, json: String) =
+            st.withRustGuestEvent(ValkyrDuoProtocol.parseJsonObject(json)!!, 0L) { 1L }
+        val adapted = apply(ValkyrDuoGuestUiState(), """{"event":"quality","adapted":true,"kbps":3500}""")
+        assertEquals(3500, adapted.adaptiveKbps)
+        assertEquals(0, apply(adapted, """{"event":"quality","adapted":false}""").adaptiveKbps)
+        assertEquals(0, apply(adapted, """{"event":"stopped"}""").adaptiveKbps)
+    }
+
+    @Test
     fun stoppedEventClearsTheSession() {
         val stopped = ValkyrDuoProtocol.parseJsonObject("""{"type":"valkyr-duo-guest-event","event":"stopped"}""")!!
         val state = ValkyrDuoGuestUiState(connected = true, hostConnected = true, hasVideoFrame = true, rttMs = 30)

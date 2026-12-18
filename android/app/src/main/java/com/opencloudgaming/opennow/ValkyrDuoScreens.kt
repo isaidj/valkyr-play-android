@@ -1281,8 +1281,10 @@ private fun DuoGuestStatsPanel(
         if (state.healthSummary.isNotEmpty()) {
             row("Máx. V/A · lote", state.healthSummary)
         }
-        if (state.lowerRateSuggested) {
-            Text("Pide al anfitrión bajar a 15 Mbps en el próximo inicio, u 8 si persiste.", color = Color.White, fontSize = 12.sp)
+        if (state.adaptiveKbps > 0) {
+            row("Auto · objetivo", "${state.adaptiveKbps} kbps")
+        } else if (state.lowerRateSuggested) {
+            Text("Red saturada. Si el anfitrión usa Mac, puede activar Auto en Duo.", color = Color.White, fontSize = 12.sp)
         }
         row("Ruta", state.transportPath)
         Spacer(Modifier.height(6.dp))

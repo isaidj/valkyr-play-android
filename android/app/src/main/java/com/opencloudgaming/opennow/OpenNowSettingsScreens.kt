@@ -984,7 +984,7 @@ private fun SettingsContent(
                 if (!boosteroidActive) {
                     val limit = viewModel.duoLimitMbps.collectAsState().value
                     ChoiceMenuRow(
-                        label = "Límite Duo · próximos inicios de GFN hasta cerrar la app",
+                        label = "Límite global · próximos inicios de GFN hasta cerrar la app",
                         options = listOf(0, 15, 8).map { cap ->
                             ChoiceMenuOption(value = cap.toString(), label = if (cap == 0) "Normal" else "$cap Mbps")
                         },

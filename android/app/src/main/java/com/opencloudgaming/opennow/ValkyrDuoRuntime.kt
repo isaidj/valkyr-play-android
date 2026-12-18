@@ -70,6 +70,7 @@ internal data class ValkyrDuoGuestUiState(
     val networkExcessMs: Int = 0,
     val healthSummary: String = "",
     val lowerRateSuggested: Boolean = false,
+    val adaptiveKbps: Int = 0,
     val duo: DuoStateSnapshot = DuoStateSnapshot(),
     val pendingRequest: Boolean = false,
     val bannerMessage: String = "",
@@ -311,7 +312,7 @@ internal class ValkyrDuoGuestClient(
             _stats.value = null
             laserCleanupJob?.cancel()
             _state.update {
-                it.copy(connected = false, connecting = false, hostConnected = false, hasVideoFrame = false, pendingRequest = false, rttMs = -1)
+                it.copy(connected = false, connecting = false, hostConnected = false, hasVideoFrame = false, pendingRequest = false, rttMs = -1, adaptiveKbps = 0)
             }
             return
         }
