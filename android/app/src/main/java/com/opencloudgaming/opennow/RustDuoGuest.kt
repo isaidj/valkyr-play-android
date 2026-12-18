@@ -339,11 +339,15 @@ internal fun ValkyrDuoGuestUiState.withRustGuestEvent(event: JsonObject, nowMs: 
             )
         }
         "rtt" -> copy(rttMs = event["rttMs"]?.jsonPrimitive?.intOrNull ?: rttMs)
+        "health" -> copy(
+            healthSummary = "${str("videoGap")} / ${str("audioGap")} ms · ${str("inputBatch")}",
+            lowerRateSuggested = bool("advise") == true,
+        )
         "latency" -> copy(networkExcessMs = event["excessMs"]?.jsonPrimitive?.intOrNull ?: networkExcessMs)
         "banner" -> copy(bannerMessage = str("message").orEmpty(), bannerAccentHex = str("accent") ?: bannerAccentHex)
         "request-response" -> copy(pendingRequest = false)
         "error" -> copy(errorMessage = str("message").orEmpty(), connecting = false)
-        "stopped" -> copy(connected = false, connecting = false, hostConnected = false, hasVideoFrame = false, pendingRequest = false, rttMs = -1)
+        "stopped" -> copy(healthSummary = "", lowerRateSuggested = false, connected = false, connecting = false, hostConnected = false, hasVideoFrame = false, pendingRequest = false, rttMs = -1)
         "laser-ping" -> {
             val ping = DuoLaserPing(
                 id = nextPingId(),

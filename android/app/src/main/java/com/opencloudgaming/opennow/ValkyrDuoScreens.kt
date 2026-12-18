@@ -1206,7 +1206,7 @@ internal fun ValkyrDuoGuestScreen(
                 add(DuoMenuEntry("Láser", "Toca la pantalla para señalar", Icons.Rounded.MyLocation, switchOn = laserMode) {
                     laserMode = !laserMode
                 })
-                add(DuoMenuEntry("Estadísticas", icon = Icons.Rounded.Insights, switchOn = statsOpen) { statsOpen = !statsOpen })
+                add(DuoMenuEntry("Estadísticas", if (state.lowerRateSuggested) "Red saturada · ver datos" else "", icon = Icons.Rounded.Insights, switchOn = statsOpen) { statsOpen = !statsOpen })
                 add(DuoMenuEntry("Salir de la partida", icon = Icons.Rounded.Close, tone = "danger") {
                     menuOpen = false; confirmExit = true
                 })
@@ -1253,6 +1253,7 @@ private fun DuoGuestStatsPanel(
             .width(260.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(Color(0xE60C101C))
+            .verticalScroll(rememberScrollState())
             .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1277,6 +1278,12 @@ private fun DuoGuestStatsPanel(
         }
         row("Ping al anfitrión", if (state.rttMs > 0) "${state.rttMs} ms" else "—", warn = state.rttMs > 80)
         row("Cola en la red", if (state.networkExcessMs > 0) "+${state.networkExcessMs} ms" else "0 ms", warn = state.networkExcessMs > 100)
+        if (state.healthSummary.isNotEmpty()) {
+            row("Máx. V/A · lote", state.healthSummary)
+        }
+        if (state.lowerRateSuggested) {
+            Text("Pide al anfitrión bajar a 15 Mbps en el próximo inicio, u 8 si persiste.", color = Color.White, fontSize = 12.sp)
+        }
         row("Ruta", state.transportPath)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

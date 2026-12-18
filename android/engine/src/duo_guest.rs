@@ -142,7 +142,7 @@ pub(crate) type Deliver = Arc<dyn Fn(EncodedFrame) + Send + Sync>;
 /// non-contiguous so the decoder gate waits for (and asks for) a keyframe.
 pub(crate) struct MediaLanes {
     video: Option<SyncSender<EncodedFrame>>,
-    audio: Option<SyncSender<EncodedFrame>>,
+    audio: Option<SyncSender<(std::time::Instant, EncodedFrame)>>,
     video_gap: Arc<AtomicBool>,
     workers: Vec<JoinHandle<()>>,
 }
@@ -151,7 +151,7 @@ impl MediaLanes {
     pub(crate) fn spawn(deliver: Deliver) -> Self {
         let video_gap = Arc::new(AtomicBool::new(false));
         let (video_tx, video_rx) = sync_channel::<EncodedFrame>(VIDEO_LANE_DEPTH);
-        let (audio_tx, audio_rx) = sync_channel::<EncodedFrame>(AUDIO_LANE_DEPTH);
+        let (audio_tx, audio_rx) = sync_channel::<(std::time::Instant, EncodedFrame)>(AUDIO_LANE_DEPTH);
         let mut workers = Vec::new();
         let video_deliver = Arc::clone(&deliver);
         let gap = Arc::clone(&video_gap);
@@ -166,7 +166,17 @@ impl MediaLanes {
             workers.push(handle);
         }
         if let Ok(handle) = thread::Builder::new().name("duo-guest-audio".into()).spawn(move || {
-            while let Ok(frame) = audio_rx.recv() {
+            // A stalled AudioTrack must not replay a burst of expired Opus.
+            // Mark just one gap for PLC when live packets resume.
+            let mut skipped = false;
+            while let Ok((queued, mut frame)) = audio_rx.recv() {
+                if queued.elapsed() > std::time::Duration::from_millis(60) {
+                    skipped = true;
+                    continue;
+                }
+                if std::mem::take(&mut skipped) {
+                    frame.contiguous = false;
+                }
                 deliver(frame);
             }
         }) {
@@ -178,11 +188,17 @@ impl MediaLanes {
     /// Never blocks.
     pub(crate) fn push(&self, frame: EncodedFrame) {
         let is_audio = matches!(frame.codec, MediaCodec::Opus { .. });
-        let lane = if is_audio { &self.audio } else { &self.video };
+        if is_audio {
+            if let Some(lane) = &self.audio {
+                let _ = lane.try_send((std::time::Instant::now(), frame));
+            }
+            return;
+        }
+        let lane = &self.video;
         let Some(lane) = lane.as_ref() else { return };
         match lane.try_send(frame) {
             Ok(()) => {}
-            Err(TrySendError::Full(_)) if !is_audio => self.video_gap.store(true, Ordering::Release),
+            Err(TrySendError::Full(_)) => self.video_gap.store(true, Ordering::Release),
             Err(_) => {}
         }
     }
@@ -440,6 +456,28 @@ mod tests {
             contiguous: true,
             ssrc: None,
         }
+    }
+
+    #[test]
+    fn stalled_audio_does_not_replay_a_stale_burst() {
+        use std::time::Duration;
+        let (tx, rx) = mpsc::channel();
+        let gate = Arc::new(std::sync::Barrier::new(2));
+        let worker = gate.clone();
+        let lanes = MediaLanes::spawn(Arc::new(move |f| {
+            tx.send((f.timestamp, f.contiguous)).unwrap();
+            if f.timestamp == 0 { worker.wait(); }
+        }));
+        let audio = |ts| frame(MediaCodec::Opus { channels: 2 }, true, ts);
+        lanes.push(audio(0));
+        assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), (0, true));
+        for ts in 1..=16 { lanes.push(audio(ts)); }
+        std::thread::sleep(Duration::from_millis(120));
+        gate.wait();
+        lanes.push(audio(17));
+        lanes.push(audio(18));
+        lanes.close();
+        assert_eq!(rx.try_iter().collect::<Vec<_>>(), vec![(17,false),(18,true)]);
     }
 
     #[test]

@@ -57,6 +57,7 @@ import com.opencloudgaming.opennow.SettingsOutlinedButton as OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -979,6 +980,16 @@ private fun SettingsContent(
                     descriptionProvider = { mbps -> streamBitrateUsageEstimate(mbps) },
                 ) {
                     viewModel.updateStreamSettings { s -> s.copy(maxBitrateMbps = it.roundToInt()) }
+                }
+                if (!boosteroidActive) {
+                    val limit = viewModel.duoLimitMbps.collectAsState().value
+                    ChoiceMenuRow(
+                        label = "Límite Duo · próximos inicios de GFN hasta cerrar la app",
+                        options = listOf(0, 15, 8).map { cap ->
+                            ChoiceMenuOption(value = cap.toString(), label = if (cap == 0) "Normal" else "$cap Mbps")
+                        },
+                        selectedLabel = if (limit == 0) "Normal" else "$limit Mbps",
+                    ) { viewModel.duoLimitMbps.value = it.toInt() }
                 }
             }
     if (!boosteroidActive) {

@@ -68,6 +68,8 @@ internal data class ValkyrDuoGuestUiState(
     val rttMs: Int = -1,
     /** Extra delay queued in the network on the way to this phone (from the engine), ms. */
     val networkExcessMs: Int = 0,
+    val healthSummary: String = "",
+    val lowerRateSuggested: Boolean = false,
     val duo: DuoStateSnapshot = DuoStateSnapshot(),
     val pendingRequest: Boolean = false,
     val bannerMessage: String = "",

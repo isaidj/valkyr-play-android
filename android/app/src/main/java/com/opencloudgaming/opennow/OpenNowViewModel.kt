@@ -502,6 +502,8 @@ internal fun shouldHydrateGameDetails(game: GameInfo): Boolean =
             (game.description.isNullOrBlank() && game.longDescription.isNullOrBlank()))
 
 class OpenNowViewModel(application: Application) : AndroidViewModel(application) {
+    // Session-only override. Never write it back to the stored stream profile.
+    internal val duoLimitMbps = MutableStateFlow(0)
     private val openNowApplication = application as OpenNowApplication
     private val http: OkHttpClient = openNowApplication.httpClient
     private val settingsStore = SettingsStore(application)
@@ -3263,7 +3265,11 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                 return@launch
             }
             awaitDeviceCapabilityProbe()
-            val requestedSettings = streamSettingsOverride ?: streamSettingsBeforeDeviceAdjustment()
+            val baseSettings = streamSettingsOverride ?: streamSettingsBeforeDeviceAdjustment()
+            val limit = duoLimitMbps.value
+            val requestedSettings = if (limit in 1 until baseSettings.maxBitrateMbps) {
+                baseSettings.copy(maxBitrateMbps = limit)
+            } else baseSettings
             var settings = requestedSettings.adjustedForDevice(state.value.codecReport)
             prepareSessionReport(
                 gameTitle = game.title,
