@@ -156,9 +156,9 @@ internal data class DuoNotice(val title: String, val detail: String = "", val co
 internal fun DuoNoticeToast(notice: DuoNotice?, modifier: Modifier = Modifier) {
     var shown by remember { mutableStateOf<DuoNotice?>(null) }
     LaunchedEffect(notice) {
-        if (notice == null) return@LaunchedEffect
+        if (notice == null) { shown = null; return@LaunchedEffect }
         shown = notice
-        delay(2800)
+        delay(if (notice.detail.isBlank()) 1600L else 2400L)
         if (shown == notice) shown = null
     }
     AnimatedVisibility(
@@ -173,7 +173,7 @@ internal fun DuoNoticeToast(notice: DuoNotice?, modifier: Modifier = Modifier) {
                 .clip(RoundedCornerShape(999.dp))
                 .background(Color(0xE60E1018))
                 .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
