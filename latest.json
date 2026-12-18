@@ -1,8 +1,8 @@
 {
-  "versionCode": 253,
-  "versionName": "2.12.12-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.12-valkyr-play/Valkyr-Play-2.12.12-Android.apk",
-  "sha256": "ce8b7b21a0f94ae9fc4d3c81964aca91068fee69be527188b378ea2324f8a0ba",
-  "sizeBytes": 106063400,
-  "notes": "Duo: el sonido del invitado ya no se corta cuando se pierde un paquete en la red"
+  "versionCode": 254,
+  "versionName": "2.12.13-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.13-valkyr-play/Valkyr-Play-2.12.13-Android.apk",
+  "sha256": "6e9957085c658fda8fa09f266989ebe34c36c495da6959179346090dcf2e9da7",
+  "sizeBytes": 108041047,
+  "notes": "Nuevo Mi dado: ves todos los dados en miniatura, eliges forma y caras y lo pruebas en 3D; arreglada la pantalla negra y la vibración"
 }
