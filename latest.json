@@ -1,8 +1,8 @@
 {
-  "versionCode": 254,
-  "versionName": "2.12.13-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/v2.12.13-valkyr-play/Valkyr-Play-2.12.13-Android.apk",
-  "sha256": "6e9957085c658fda8fa09f266989ebe34c36c495da6959179346090dcf2e9da7",
-  "sizeBytes": 108041047,
-  "notes": "Nuevo Mi dado: ves todos los dados en miniatura, eliges forma y caras y lo pruebas en 3D; arreglada la pantalla negra y la vibración"
+  "versionCode": 255,
+  "versionName": "2.12.14-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/android-2.12.14-valkyr-play/Valkyr-Play-2.12.14-Android.apk",
+  "sha256": "51384948ea9c4b7e63e2bc3b6d8a294e653b44b0f591df05964fbb77b94128f1",
+  "sizeBytes": 108172119,
+  "notes": "Valkyr Duo admite calidad automática desde un Mac compatible. Mejora la recuperación del vídeo y descarta audio atrasado. Consulta el objetivo de bitrate en Estadísticas."
 }
