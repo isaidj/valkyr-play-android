@@ -48,7 +48,7 @@ for abi, target, clang_target in [
     env['CC_' + key] = cc
     env['AR_' + key] = str(toolchain / ('llvm-ar.exe' if os.name == 'nt' else 'llvm-ar'))
     env['CXX_' + key] = str(toolchain / (clang_target + '23-clang++' + suffix))
-    env['BINDGEN_EXTRA_CLANG_ARGS_' + key] = f'--sysroot={sysroot} --target={clang_target}23'
+    env['BINDGEN_EXTRA_CLANG_ARGS_' + key] = f'--sysroot="{sysroot}" --target={clang_target}23'
     env['CMAKE'] = cmake
     ninja = Path(cmake).with_name('ninja' + ('.exe' if os.name == 'nt' else ''))
     if ninja.exists():
