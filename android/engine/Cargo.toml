@@ -23,14 +23,14 @@ rustls = { version = "0.23", default-features = false, features = ["std", "ring"
 tungstenite = { version = "0.28", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 # Shared engine crates: single source of truth in valkyr-play-desktop (branch valkyr-play-macos).
 # Move every rev together, and keep the str0m patch below on the same rev.
-opennow-duo = { path = "../../../motor-tele/native/opennow-streamer/crates/opennow-duo" }
-opennow-media-types = { path = "../../../motor-tele/native/opennow-streamer/crates/opennow-media-types" }
-opennow-streamer-hid = { path = "../../../motor-tele/native/opennow-streamer/crates/opennow-streamer-hid" }
-opennow-streamer-protocol = { path = "../../../motor-tele/native/opennow-streamer/crates/opennow-streamer-protocol" }
-opennow-streamer-transport = { path = "../../../motor-tele/native/opennow-streamer/crates/opennow-streamer-transport" }
+opennow-duo = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "e103274d5d0b46053323b804053d7473c224f7ad" }
+opennow-media-types = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "e103274d5d0b46053323b804053d7473c224f7ad" }
+opennow-streamer-hid = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "e103274d5d0b46053323b804053d7473c224f7ad" }
+opennow-streamer-protocol = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "e103274d5d0b46053323b804053d7473c224f7ad" }
+opennow-streamer-transport = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "e103274d5d0b46053323b804053d7473c224f7ad" }
 
 [patch.crates-io]
-str0m = { path = "../../../motor-tele/native/opennow-streamer/vendor/str0m" }
+str0m = { git = "https://github.com/isaidj/valkyr-play-desktop", rev = "e103274d5d0b46053323b804053d7473c224f7ad" }
 
 [profile.release]
 lto = "thin"

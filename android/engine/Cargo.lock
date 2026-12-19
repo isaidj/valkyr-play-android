@@ -950,6 +950,7 @@ dependencies = [
 [[package]]
 name = "opennow-duo"
 version = "0.2.0"
+source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=e103274d5d0b46053323b804053d7473c224f7ad#e103274d5d0b46053323b804053d7473c224f7ad"
 dependencies = [
  "cc",
  "getrandom 0.3.4",
@@ -964,6 +965,7 @@ dependencies = [
 [[package]]
 name = "opennow-media-types"
 version = "0.2.0"
+source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=e103274d5d0b46053323b804053d7473c224f7ad#e103274d5d0b46053323b804053d7473c224f7ad"
 dependencies = [
  "opennow-streamer-protocol",
 ]
@@ -971,10 +973,12 @@ dependencies = [
 [[package]]
 name = "opennow-streamer-hid"
 version = "0.2.0"
+source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=e103274d5d0b46053323b804053d7473c224f7ad#e103274d5d0b46053323b804053d7473c224f7ad"
 
 [[package]]
 name = "opennow-streamer-protocol"
 version = "0.2.0"
+source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=e103274d5d0b46053323b804053d7473c224f7ad#e103274d5d0b46053323b804053d7473c224f7ad"
 dependencies = [
  "serde",
  "serde_json",
@@ -983,6 +987,7 @@ dependencies = [
 [[package]]
 name = "opennow-streamer-transport"
 version = "0.2.0"
+source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=e103274d5d0b46053323b804053d7473c224f7ad#e103274d5d0b46053323b804053d7473c224f7ad"
 dependencies = [
  "aes",
  "crc32fast",
@@ -1525,6 +1530,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 [[package]]
 name = "str0m"
 version = "0.23.0"
+source = "git+https://github.com/isaidj/valkyr-play-desktop?rev=e103274d5d0b46053323b804053d7473c224f7ad#e103274d5d0b46053323b804053d7473c224f7ad"
 dependencies = [
  "arrayvec",
  "base64ct",
