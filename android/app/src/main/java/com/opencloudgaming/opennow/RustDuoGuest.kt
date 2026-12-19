@@ -37,6 +37,7 @@ internal object RustDuoGuestBridge {
     @JvmStatic external fun mouseWheel(dx: Int, dy: Int)
     /** 0 = needs a keyframe, 1 = first picture shown. */
     @JvmStatic external fun mediaFeedback(kind: Int): Boolean
+    @JvmStatic external fun decoderStats(epoch: Long, json: String)
     @JvmStatic external fun stop()
     /** Where the engine writes one JSON-lines log per Duo session (guest and host). */
     @JvmStatic external fun setLogDir(path: String)
@@ -87,31 +88,63 @@ internal data class DuoGuestStats(
     val shownFps: Double = 0.0,
     val videoMbps: Double = 0.0,
     val audioPacketsPerSec: Double = 0.0,
-    /** Time from a frame reaching the phone to it being on screen (decode + render), average and worst. */
+    /** Kotlin video entry to decoder callback, before rendering. */
     val pipelineMsAvg: Long = -1,
     val pipelineMsMax: Long = -1,
     val keyframes: Long = 0,
     val gaps: Long = 0,
     val dropped: Long = 0,
+    val waiting: Long = 0,
+    val rejected: Long = 0,
+    val initFailed: Long = 0,
+    val samples: Long = 0,
+    val windowMs: Long = 0,
 )
 
+// Periodic IO ticker only. Totals survive skipped samples within a media session.
+internal fun DuoGuestStats.wire(thermal: Int?) = buildJsonObject {
+    put("ms", windowMs)
+    put("fps", Math.round(shownFps * 10) / 10.0)
+    put("n", samples)
+    if (samples > 0) {
+        put("avg", pipelineMsAvg)
+        put("max", pipelineMsMax)
+    }
+    if (codec.isNotEmpty()) put("codec", codec.take(12))
+    if (width > 0 && height > 0) {
+        put("w", width)
+        put("h", height)
+    }
+    put("gaps", gaps)
+    put("wait", waiting)
+    put("reject", rejected)
+    put("init", initFailed)
+    if (thermal != null && thermal in 0..6) put("thermal", thermal)
+}
+
+internal enum class GuestDrop { WAIT, REJECT, INIT }
+
 /** Counts frames on the media threads (lock-free) and turns them into [DuoGuestStats]. */
-internal class DuoGuestStatsCollector {
+internal class DuoGuestStatsCollector(
+    val epoch: Long = 0,
+    private val nowMs: () -> Long = { SystemClock.elapsedRealtime() },
+) {
     private val videoFrames = AtomicLong()
     private val videoBytes = AtomicLong()
     private val audioPackets = AtomicLong()
     private val shownFrames = AtomicLong()
     private val keyframes = AtomicLong()
     private val gaps = AtomicLong()
-    private val dropped = AtomicLong()
-    private val pipelineSumMs = AtomicLong()
-    private val pipelineCount = AtomicLong()
-    private val pipelineMaxMs = AtomicLong()
+    private val waiting = AtomicLong()
+    private val rejected = AtomicLong()
+    private val initFailed = AtomicLong()
+    // Drain count (16 bits), sum (28) and maximum (20) together across threads.
+    private val pipeline = AtomicLong()
     private val arrivals = ConcurrentHashMap<Long, Long>()
     @Volatile var codec: String = ""
     @Volatile private var width = 0
     @Volatile private var height = 0
-    private var lastAt = SystemClock.elapsedRealtime()
+    private var lastAt = nowMs()
     private var last = LongArray(4)
 
     fun onVideo(codec: String, bytes: Int, timestampNs: Long, keyframe: Boolean, contiguous: Boolean) {
@@ -121,13 +154,17 @@ internal class DuoGuestStatsCollector {
         if (keyframe) keyframes.incrementAndGet()
         if (!contiguous) gaps.incrementAndGet()
         if (arrivals.size > 512) arrivals.clear()
-        arrivals[timestampNs / 1000] = SystemClock.elapsedRealtime()
+        arrivals[timestampNs / 1000] = nowMs()
     }
 
     fun onAudio() { audioPackets.incrementAndGet() }
 
-    fun onDropped(timestampNs: Long) {
-        dropped.incrementAndGet()
+    fun onDropped(timestampNs: Long, reason: GuestDrop) {
+        when (reason) {
+            GuestDrop.WAIT -> waiting
+            GuestDrop.REJECT -> rejected
+            GuestDrop.INIT -> initFailed
+        }.incrementAndGet()
         arrivals.remove(timestampNs / 1000)
     }
 
@@ -137,24 +174,30 @@ internal class DuoGuestStatsCollector {
         this.height = height
         // MediaCodec carries presentation time in µs, so match on µs.
         val arrived = arrivals.remove(timestampNs / 1000) ?: return
-        val ms = SystemClock.elapsedRealtime() - arrived
-        pipelineSumMs.addAndGet(ms)
-        pipelineCount.incrementAndGet()
-        pipelineMaxMs.accumulateAndGet(ms) { a, b -> maxOf(a, b) }
+        val ms = nowMs() - arrived
+        pipeline.accumulateAndGet(ms) { packed, delay ->
+            val count = packed and 0xffffL
+            val sum = (packed ushr 16) and 0xfffffffL
+            if (delay !in 0L..0xfffffL || count == 0xffffL || sum + delay > 0xfffffffL) packed
+            else (maxOf(packed ushr 44, delay) shl 44) or
+                ((sum + delay) shl 16) or (count + 1)
+        }
     }
 
     /** Rates since the previous call. */
     @Synchronized
     fun snapshot(): DuoGuestStats {
-        val now = SystemClock.elapsedRealtime()
-        val secs = ((now - lastAt).coerceAtLeast(1)) / 1000.0
+        val now = nowMs()
+        val elapsed = (now - lastAt).coerceAtLeast(1)
+        val secs = elapsed / 1000.0
         val cur = longArrayOf(videoFrames.get(), shownFrames.get(), videoBytes.get(), audioPackets.get())
         val d = LongArray(4) { cur[it] - last[it] }
         last = cur
         lastAt = now
-        val count = pipelineCount.getAndSet(0)
-        val sum = pipelineSumMs.getAndSet(0)
-        val max = pipelineMaxMs.getAndSet(0)
+        val packed = pipeline.getAndSet(0)
+        val count = packed and 0xffffL
+        val sum = (packed ushr 16) and 0xfffffffL
+        val max = packed ushr 44
         return DuoGuestStats(
             codec = codec,
             width = width,
@@ -167,7 +210,12 @@ internal class DuoGuestStatsCollector {
             pipelineMsMax = if (count > 0) max else -1,
             keyframes = keyframes.get(),
             gaps = gaps.get(),
-            dropped = dropped.get(),
+            dropped = waiting.get() + rejected.get() + initFailed.get(),
+            waiting = waiting.get(),
+            rejected = rejected.get(),
+            initFailed = initFailed.get(),
+            samples = count,
+            windowMs = elapsed,
         )
     }
 }
@@ -191,15 +239,17 @@ internal class RustDuoGuestMedia(
     private val firstPicture = AtomicBoolean(false)
     private val decodeInfo = VideoDecoder.DecodeInfo(false, 0)
     private val factory by lazy { OpenNowVideoDecoderFactory(eglBase.eglBaseContext) }
-    val stats = DuoGuestStatsCollector()
+    @Volatile var stats = DuoGuestStatsCollector()
+        private set
 
     @Keep fun onDuoEvent(json: String) {
         if (!stopped) onEvent(json)
     }
 
-    @Keep fun onGuestMediaStart(codec: String) {
+    @Keep fun onGuestMediaStart(codec: String, epoch: Long) {
         stopped = false
         releaseDecoder()
+        stats = DuoGuestStatsCollector(epoch)
         firstPicture.set(false)
         NativeInputDiagnostics.addRetained("duo.guest-media", "Rust guest media start codec=$codec")
     }
@@ -234,14 +284,18 @@ internal class RustDuoGuestMedia(
 
     @Synchronized
     private fun decodeVideo(codec: String, bytes: ByteBuffer, timestampNs: Long, keyframe: Boolean, contiguous: Boolean): Boolean {
+        val stats = this.stats
         stats.onVideo(codec, bytes.remaining(), timestampNs, keyframe, contiguous)
         if (!gate.admit(keyframe, contiguous) { RustDuoGuestBridge.mediaFeedback(0) }) {
-            stats.onDropped(timestampNs)
+            stats.onDropped(timestampNs, GuestDrop.WAIT)
             return false
         }
         val active = decoder?.takeIf { decoderCodec == codec } ?: run {
             releaseDecoder()
-            val created = factory.createDecoder(VideoCodecInfo(codec, emptyMap(), emptyList())) ?: return false
+            val created = factory.createDecoder(VideoCodecInfo(codec, emptyMap(), emptyList())) ?: run {
+                stats.onDropped(timestampNs, GuestDrop.INIT)
+                return false
+            }
             val status = created.initDecode(VideoDecoder.Settings(2, 1920, 1080), VideoDecoder.Callback { frame, _, _ ->
                 if (!stopped) {
                     stats.onShown(frame.timestampNs, frame.rotatedWidth, frame.rotatedHeight)
@@ -250,6 +304,7 @@ internal class RustDuoGuestMedia(
                 }
             })
             if (status != VideoCodecStatus.OK) {
+                stats.onDropped(timestampNs, GuestDrop.INIT)
                 runCatching { created.release() }
                 return false
             }
@@ -264,7 +319,7 @@ internal class RustDuoGuestMedia(
             val accepted = nvstDecodeAccepted(active.decode(image, decodeInfo))
             gate.decoded(accepted)
             if (!accepted) {
-                stats.onDropped(timestampNs)
+                stats.onDropped(timestampNs, GuestDrop.REJECT)
                 RustDuoGuestBridge.mediaFeedback(0)
             }
             accepted

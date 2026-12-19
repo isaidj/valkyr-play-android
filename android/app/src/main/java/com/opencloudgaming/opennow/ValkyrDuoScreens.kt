@@ -1265,10 +1265,10 @@ private fun DuoGuestStatsPanel(
             val res = if (stats.width > 0) "${stats.width}×${stats.height}" else "—"
             row("Video", "${stats.codec.ifBlank { "—" }} · $res")
             row("FPS recibidos", "%.0f".format(stats.receivedFps))
-            row("FPS en pantalla", "%.0f".format(stats.shownFps), warn = stats.receivedFps > 5 && stats.shownFps < stats.receivedFps * 0.85)
+            row("FPS decodificados", "%.0f".format(stats.shownFps), warn = stats.receivedFps > 5 && stats.shownFps < stats.receivedFps * 0.85)
             row("Bitrate video", "%.1f Mbps".format(stats.videoMbps))
             row(
-                "Decodif.+pantalla",
+                "Hasta callback",
                 if (stats.pipelineMsAvg >= 0) "${stats.pipelineMsAvg} ms (máx ${stats.pipelineMsMax})" else "—",
                 warn = stats.pipelineMsAvg > 50,
             )

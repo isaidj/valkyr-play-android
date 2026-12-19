@@ -182,7 +182,17 @@ internal class ValkyrDuoGuestClient(
         statsJob = scope.launch {
             while (isActive) {
                 delay(1_000L)
-                _stats.value = rustMedia?.stats?.snapshot()
+                val collector = rustMedia?.stats
+                val sample = collector?.snapshot()
+                _stats.value = sample
+                if (collector != null && collector.epoch > 0 && sample != null) {
+                    val thermal = runCatching {
+                        if (android.os.Build.VERSION.SDK_INT >= 29)
+                            appContext.getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus
+                        else null
+                    }.getOrNull()
+                    RustDuoGuestBridge.decoderStats(collector.epoch, sample.wire(thermal).toString())
+                }
             }
         }
     }

@@ -82,6 +82,45 @@ struct KotlinMedia {
     callback: GlobalRef,
 }
 
+// One guest. Invalidate delayed ticker writes on every media restart.
+#[derive(Default)]
+struct DecoderSlot {
+    epoch: i64,
+    latest: Option<(std::time::Instant, Value)>,
+}
+
+impl DecoderSlot {
+    fn reset(&mut self) -> i64 {
+        self.latest = None;
+        self.epoch += 1;
+        self.epoch
+    }
+
+    fn publish(&mut self, epoch: i64, value: Value) {
+        if epoch == self.epoch && value.is_object() {
+            self.latest = Some((std::time::Instant::now(), value));
+        }
+    }
+
+    fn take(&mut self) -> Option<Value> {
+        self.latest.take().filter(|(at, _)| at.elapsed().as_secs() < 3).map(|(_, v)| v)
+    }
+}
+
+static DECODER: Mutex<DecoderSlot> = Mutex::new(DecoderSlot { epoch: 0, latest: None });
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_opencloudgaming_opennow_RustDuoGuestBridge_decoderStats(
+    mut env: JNIEnv, _class: JClass, epoch: i64, json: JString,
+) {
+    let Ok(raw) = env.get_string(&json) else { return };
+    let raw: String = raw.into();
+    if raw.len() <= 256 && let Ok(value) = serde_json::from_str(&raw)
+        && let Ok(mut slot) = DECODER.lock() {
+        slot.publish(epoch, value);
+    }
+}
+
 struct AndroidGuestMedia(Arc<KotlinMedia>);
 
 impl GuestMediaRuntime for AndroidGuestMedia {
@@ -92,7 +131,8 @@ impl GuestMediaRuntime for AndroidGuestMedia {
         let mut env = media.vm.attach_current_thread_permanently().map_err(|e| e.to_string())?;
         env.with_local_frame(4, |env| -> jni::errors::Result<()> {
             let name = env.new_string(codec.label())?;
-            env.call_method(media.callback.as_obj(), "onGuestMediaStart", "(Ljava/lang/String;)V", &[JValue::Object(&name)])?;
+            let epoch = DECODER.lock().unwrap_or_else(|e| e.into_inner()).reset();
+            env.call_method(media.callback.as_obj(), "onGuestMediaStart", "(Ljava/lang/String;J)V", &[JValue::Object(&name), JValue::Long(epoch)])?;
             Ok(())
         })
         .map_err(|e| e.to_string())?;
@@ -227,6 +267,10 @@ impl AndroidGuestSession {
 }
 
 impl GuestMediaSession for AndroidGuestSession {
+    fn decoder_stats(&self) -> Option<Value> {
+        DECODER.try_lock().ok()?.take()
+    }
+
     fn push(&self, frame: EncodedFrame) {
         self.lanes.push(frame);
     }
@@ -239,6 +283,7 @@ impl GuestMediaSession for AndroidGuestSession {
     }
 
     fn stop(self: Box<Self>) {
+        DECODER.lock().unwrap_or_else(|e| e.into_inner()).reset();
         let Self { media, lanes } = *self;
         lanes.close();
         *FEEDBACK.lock().unwrap_or_else(|e| e.into_inner()) = None;

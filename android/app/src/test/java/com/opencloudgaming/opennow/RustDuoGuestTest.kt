@@ -6,6 +6,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RustDuoGuestTest {
+    @Test fun decoderWindow() {
+        var t = 0L
+        val c = DuoGuestStatsCollector(1) { t }
+        c.onVideo("H264", 10, 1999, true, false)
+        t = 12
+        c.onShown(1000, 1280, 720)
+        c.onShown(3000, 1280, 720)
+        GuestDrop.values().forEach { c.onDropped(5000, it) }
+        t = 1000
+        val sample = c.snapshot()
+        assertEquals("""{"ms":1000,"fps":2.0,"n":1,"avg":12,"max":12,"codec":"H264","w":1280,"h":720,"gaps":1,"wait":1,"reject":1,"init":1,"thermal":3}""", sample.wire(3).toString())
+        val empty = c.snapshot().wire(null)
+        assertFalse("avg" in empty || "max" in empty || "thermal" in empty)
+        assertEquals("1", empty["wait"].toString())
+        assertFalse("w" in DuoGuestStatsCollector(2) { t }.snapshot().wire(-1))
+    }
+
     @Test
     fun rustGuestOnlyWithRustEngineAndLibrary() {
         assertTrue(guestUsesRust(useRustEngine = true, rustAvailable = true))

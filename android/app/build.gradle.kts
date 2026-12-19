@@ -71,7 +71,7 @@ android {
 
         ndk {
             // Keep legacy Intel TV devices eligible; App Bundles deliver only the matching ABI.
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            abiFilters += if (project.hasProperty("teleArm64")) listOf("arm64-v8a") else listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
         }
 
     }
@@ -222,7 +222,7 @@ tasks.named("preBuild").configure { dependsOn(packageChangelog) }
 
 
 // Valkyr Play native engine: NVST and Valkyr Duo on the crates shared with desktop. See android/engine.
-val engineJniOutput = layout.buildDirectory.dir("generated/engineJniLibs")
+val engineJniOutput = layout.buildDirectory.dir(if (project.hasProperty("teleArm64")) "generated/teleJni" else "generated/engineJniLibs")
 val buildEngine = tasks.register<Exec>("buildEngine") {
     inputs.files(fileTree(rootProject.file("engine")) { exclude("target/**") })
     inputs.file(rootProject.file("scripts/build_engine.py"))
@@ -233,6 +233,7 @@ val buildEngine = tasks.register<Exec>("buildEngine") {
         rootProject.file("scripts/build_engine.py").absolutePath,
         ndkDirectory.get().asFile.absolutePath,
         engineJniOutput.get().asFile.absolutePath,
+        if (project.hasProperty("teleArm64")) "arm64-v8a" else "",
     )
 }
 android.sourceSets.getByName("main").jniLibs.directories.add(engineJniOutput.get().asFile.absolutePath)
