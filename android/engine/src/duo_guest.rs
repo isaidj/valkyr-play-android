@@ -3,7 +3,7 @@
 //! the controller. Frames reach Kotlin through the same callback signature NVST uses.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{Sender, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -183,23 +183,19 @@ pub(crate) type Deliver = Arc<dyn Fn(EncodedFrame) + Send + Sync>;
 pub(crate) struct MediaLanes {
     video: Option<SyncSender<EncodedFrame>>,
     audio: Option<SyncSender<(std::time::Instant, EncodedFrame)>>,
-    video_gap: Arc<AtomicBool>,
+    video_gap: AtomicBool,
+    video_overflows: AtomicUsize,
     workers: Vec<JoinHandle<()>>,
 }
 
 impl MediaLanes {
     pub(crate) fn spawn(deliver: Deliver) -> Self {
-        let video_gap = Arc::new(AtomicBool::new(false));
         let (video_tx, video_rx) = sync_channel::<EncodedFrame>(VIDEO_LANE_DEPTH);
         let (audio_tx, audio_rx) = sync_channel::<(std::time::Instant, EncodedFrame)>(AUDIO_LANE_DEPTH);
         let mut workers = Vec::new();
         let video_deliver = Arc::clone(&deliver);
-        let gap = Arc::clone(&video_gap);
         if let Ok(handle) = thread::Builder::new().name("duo-guest-video".into()).spawn(move || {
-            while let Ok(mut frame) = video_rx.recv() {
-                if gap.swap(false, Ordering::AcqRel) {
-                    frame.contiguous = false;
-                }
+            while let Ok(frame) = video_rx.recv() {
                 video_deliver(frame);
             }
         }) {
@@ -222,7 +218,13 @@ impl MediaLanes {
         }) {
             workers.push(handle);
         }
-        Self { video: Some(video_tx), audio: Some(audio_tx), video_gap, workers }
+        Self {
+            video: Some(video_tx),
+            audio: Some(audio_tx),
+            video_gap: AtomicBool::new(false),
+            video_overflows: AtomicUsize::new(0),
+            workers,
+        }
     }
 
     /// Never blocks.
@@ -236,9 +238,18 @@ impl MediaLanes {
         }
         let lane = &self.video;
         let Some(lane) = lane.as_ref() else { return };
+        // Only the guest network loop produces frames. Attach the gap on enqueue:
+        // frames already in the FIFO precede the loss and remain decodable.
+        let mut frame = frame;
+        if self.video_gap.swap(false, Ordering::Relaxed) {
+            frame.contiguous = false;
+        }
         match lane.try_send(frame) {
             Ok(()) => {}
-            Err(TrySendError::Full(_)) => self.video_gap.store(true, Ordering::Release),
+            Err(TrySendError::Full(_)) => {
+                self.video_gap.store(true, Ordering::Relaxed);
+                self.video_overflows.fetch_add(1, Ordering::Relaxed);
+            }
             Err(_) => {}
         }
     }
@@ -268,7 +279,9 @@ impl AndroidGuestSession {
 
 impl GuestMediaSession for AndroidGuestSession {
     fn decoder_stats(&self) -> Option<Value> {
-        DECODER.try_lock().ok()?.take()
+        let mut stats = DECODER.try_lock().ok()?.take()?;
+        stats["queueDrops"] = Value::from(self.lanes.video_overflows.load(Ordering::Relaxed));
+        Some(stats)
     }
 
     fn push(&self, frame: EncodedFrame) {
@@ -511,6 +524,32 @@ mod tests {
     }
 
     #[test]
+    fn video_gap_follows_the_lost_frame_not_the_queued_frames() {
+        use std::time::Duration;
+        let (tx, rx) = mpsc::channel();
+        let gate = Arc::new(std::sync::Barrier::new(2));
+        let worker = gate.clone();
+        let lanes = MediaLanes::spawn(Arc::new(move |f| {
+            tx.send((f.timestamp, f.contiguous)).unwrap();
+            if f.timestamp == 0 { worker.wait(); }
+        }));
+        let video = |ts| frame(MediaCodec::Av1, ts == 0, ts);
+        let end = VIDEO_LANE_DEPTH as u64;
+        lanes.push(video(0));
+        assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), (0,true));
+        for ts in 1..=end+2 { lanes.push(video(ts)); }
+        gate.wait();
+        for ts in 1..=end {
+            assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), (ts,true));
+        }
+        assert_eq!(lanes.video_overflows.load(Ordering::Relaxed), 2);
+        lanes.push(video(end+3));
+        lanes.push(video(end+4));
+        lanes.close();
+        assert_eq!(rx.try_iter().collect::<Vec<_>>(), vec![(end+3,false),(end+4,true)]);
+    }
+
+    #[test]
     fn stalled_audio_does_not_replay_a_stale_burst() {
         use std::time::Duration;
         let (tx, rx) = mpsc::channel();
@@ -534,7 +573,6 @@ mod tests {
 
     #[test]
     fn slow_video_decoder_never_blocks_push_and_audio_keeps_flowing() {
-        use std::sync::atomic::AtomicUsize;
         use std::time::{Duration, Instant};
         let audio_seen = Arc::new(AtomicUsize::new(0));
         let video_seen = Arc::new(Mutex::new(Vec::<(u64, bool)>::new()));
@@ -558,10 +596,11 @@ mod tests {
         assert!(started.elapsed() < Duration::from_millis(100), "push must not wait for the decoder");
         std::thread::sleep(Duration::from_millis(100));
         assert_eq!(audio_seen.load(Ordering::SeqCst) as u64, frames, "audio is not held behind video");
+        lanes.push(frame(MediaCodec::H265, false, frames));
         lanes.close();
         let video = video_seen.lock().unwrap();
         assert!((video.len() as u64) < frames, "overflowing video is dropped, not queued forever");
-        assert!(video.iter().any(|(_, contiguous)| !contiguous), "a drop marks the next frame as a gap");
+        assert_eq!(video.last(), Some(&(frames, false)));
     }
 
     #[test]
