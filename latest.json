@@ -1,8 +1,8 @@
 {
-  "versionCode": 256,
-  "versionName": "2.12.15-valkyr-play",
-  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/android-2.12.15-valkyr-play/Valkyr-Play-2.12.15-Android.apk",
-  "sha256": "7dce27957c11d349d47a6ad1a9749213f46cd8083f9824848b10d92e473c6776",
+  "versionCode": 257,
+  "versionName": "2.12.16-valkyr-play",
+  "apkUrl": "https://github.com/isaidj/valkyr-play-android/releases/download/android-2.12.16-valkyr-play/Valkyr-Play-2.12.16-Android.apk",
+  "sha256": "c23101010babd9fa40f197aeaacb26addea72fb1a3a186036ba0e62f968b8ee9",
   "sizeBytes": 108172119,
-  "notes": "Valkyr Duo comparte con el anfitrión estadísticas de decodificación de Android, resolución, códec, descartes y estado térmico cuando está disponible. Se incluyen en el informe de rendimiento existente para diagnosticar tirones."
+  "notes": "Valkyr Duo conserva los cuadros válidos cuando se llena la cola de vídeo de Android y registra los descartes por saturación para diagnosticar tirones."
 }
